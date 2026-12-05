@@ -1,0 +1,82 @@
+# PHPUnit suite (Plan 08 "Tests as a gate").
+#
+# Runs on every push except to main, on pull requests, and as the gate that
+# deploy.yml calls before uploading anything (workflow_call). main is excluded
+# from `push` because deploy.yml already runs this on every push to main.
+#
+# Mirrors the local setup: MySQL 8 with a `petslodge_testing` schema (phpunit.xml
+# forces DB_DATABASE to it), array cache/session and sync queue (also from
+# phpunit.xml), so no Redis is needed. Vite assets are built because feature
+# tests render Blade views that call @vite.
+name: Tests
+
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# No `concurrency:` here on purpose: inside a workflow_call, github.event_name is
+# the CALLER's event (push), so a cancel-in-progress group would let a second push
+# to main cancel the tests of a deploy already running. deploy.yml has its own
+# production-deploy group.
+
+jobs:
+  phpunit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: petslodge_testing
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, zip, intl, gd, bcmath
+          coverage: none
+
+      - name: Composer install (with dev, for PHPUnit)
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Build assets
+        run: |
+          npm ci --legacy-peer-deps --no-audit --no-fund
+          npm run build
+
+      - name: Prepare .env
+        run: |
+          cp .env.example .env
+          php artisan key:generate --ansi
+
+      - name: Run PHPUnit
+        env:
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_USERNAME: root
+          DB_PASSWORD: ''
+          PRINTNODE_FAKE: 'true'
+        run: php artisan test

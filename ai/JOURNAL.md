@@ -10,6 +10,34 @@
 
 ---
 
+## Session 2026-12-05 — Bug 2 deployed; deploy now gated by the test suite
+
+**Branches:** `develop` ← merge of `fix/05-cookie-stabilization` (`80bc8ff`, suite 170/0),
+`main` fast-forwarded and pushed; then `feature/08-test-gate`.
+
+- The user had already committed Bug 2 (`9d752fb`) and set `DEPLOY_ON_PUSH=true` as a
+  **repo** variable on 2026-12-01, so the push of `main` deployed by itself (run
+  47555485700, all steps green). My manual dry run ran right after it. Production bundle
+  `form-processor-C4FFY-Q2.js` checked: contains the quarantine key, the new phone rule
+  and a single `DOMContentLoaded` listener.
+- **Gap found:** with push-to-deploy on, nothing ran the tests. Added `tests.yml` (PHPUnit
+  on MySQL 8 in CI) and made `deploy` `need` it. First CI run: 170 passed. Details in
+  Plan 08 → "Test gate".
+- Repo was renamed to `skLuan/thelamb-PetsLodge-CheckIn-System`; `origin` updated locally.
+- Plan 08 criteria ticked with evidence (push deploys, routes, leak loop, symlink,
+  migrations, consecutive deploys). Console check on prod: one 403 on the `/check-in`
+  document in headless Chrome only (curl with the same UA → 200; likely the `hcdn` bot
+  check) — left for a human look.
+
+### Left for a human
+
+- Open https://petlodge.fun/check-in in a normal browser and check the console is clean.
+- Still from before: staff user via `staff:create`, tablet QA (Plan 05), SPF/DKIM,
+  signatures backup, `LODGE_*` on the server. Optionally delete the no-op
+  `DEPLOY_ON_PUSH` on the `production` environment.
+
+---
+
 ## Session 2026-12-01 — Plan 05 Bug 2: draft schema, quarantine, phone rule
 
 **Branch:** `fix/05-cookie-stabilization` (fast-forwarded to `develop` first). Not deployed.
