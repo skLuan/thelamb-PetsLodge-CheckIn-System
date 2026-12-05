@@ -2,7 +2,8 @@
     @if ($checkinData && !empty($checkinData))
         {{-- Receipt Header --}}
         <div class="mb-4 py-2 border-b border-green">
-            <div class="text-xs text-gray-500">Receipt ID: <span data-receipt-id>{{ $checkinData['id'] ?? 'N/A' }}</span>
+            {{-- Plan 06 #7: the booking code once the booking exists; the row id only as a fallback. --}}
+            <div class="text-xs text-gray-500">{{ ! empty($checkinData['bookingCode']) ? 'Check-in' : 'Receipt ID' }}: <span data-receipt-id class="font-mono">{{ $checkinData['bookingCode'] ?? ($checkinData['id'] ?? 'N/A') }}</span>
             </div>
             <div class="text-sm flex justify-between pt-1 text-gray-500">
                 Check-in Date:

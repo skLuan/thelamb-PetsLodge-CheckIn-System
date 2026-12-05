@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CheckInSearchController;
 use App\Http\Controllers\DropInController;
 use App\Http\Controllers\HealthCheckController;
 use App\Http\Controllers\PetStaffDashboardController;
@@ -52,6 +53,12 @@ Route::middleware(['auth', 'pet.staff.only'])->group(function () {
     // The only way to read a printed summary — they live on the private disk
     // (Plan 07), because they carry owner PII, health notes and the signature.
     Route::get('/petstaff/check-in/{checkIn}/document', [PetStaffDashboardController::class, 'document'])->name('petstaff.check-in.document');
+
+    // Plan 09: search bookings by code / phone / name, and the read-only booking page.
+    Route::get('/petstaff/check-ins', [CheckInSearchController::class, 'index'])->name('petstaff.check-ins.index');
+    Route::get('/petstaff/check-ins/{code}', [CheckInSearchController::class, 'show'])
+        ->where('code', 'PL-\d{4}-\d{5,}')
+        ->name('petstaff.check-ins.show');
 
     // Terms & Conditions editor (entered from the petstaff dashboard)
     Route::get('/petstaff/terms', [TermsAndConditionsController::class, 'edit'])->name('petstaff.terms.edit');

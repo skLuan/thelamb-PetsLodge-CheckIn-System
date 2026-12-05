@@ -191,7 +191,8 @@ dead `/api/checkin/submit` endpoint it targeted was removed).
 | `app/Http/Controllers/CheckInFormController.php` | Renders form pages (new / pre-filled / view / **edit** / delete check-in). |
 | `app/Http/Controllers/CheckInController.php`     | Check-in web controller. |
 | `app/Http/Controllers/DropInController.php`      | Drop-in flow (staff-only). |
-| `app/Http/Controllers/PetStaffDashboardController.php` | Staff dashboard: checkout, cancel, reprint. |
+| `app/Http/Controllers/PetStaffDashboardController.php` | Staff dashboard: checkout, cancel, reprint. Actions honour `return_to` = a booking code (back to its detail page). |
+| `app/Http/Controllers/CheckInSearchController.php` | Staff search over bookings (`/petstaff/check-ins?q=`) and the read-only booking page (`/petstaff/check-ins/{code}`). |
 | `app/Http/Controllers/TermsAndConditionsController.php` | T&C editor for pet staff (`/petstaff/terms`) + public `GET /api/terms/active`. |
 | `app/Http/Controllers/SignatureController.php` | Stores client signatures (`POST /signatures`) and streams them back (`GET /signatures/{signature}`). |
 | `app/Http/Controllers/HealthCheckController.php` | `/health` monitoring endpoints. |
@@ -200,6 +201,7 @@ dead `/api/checkin/submit` endpoint it targeted was removed).
 | `app/Services/CheckInService.php`       | Core check-in business logic. |
 | `app/Services/CheckInPetService.php`    | Pet-related operations. |
 | `app/Services/CheckInUserService.php`   | User/owner operations. |
+| `app/Services/CheckInSearch.php` | Parses a staff query (code / number / phone / name) and returns bookings grouped by code, in a months window. |
 | `app/Services/BookingCodeBackfill.php` | One-off/idempotent: gives pre-existing `check_ins` rows their booking code (run by the 2026-12-05 migration). |
 | `app/Services/PdfService.php` | Renders the check-in summary to PDF on the **private** disk; returns a relative path + `pdfBytes()`. |
 | `app/Services/PrintNodeService.php` | Uploads PDF bytes to PrintNode (`contentType: pdf_base64`). Never sends a URL. |
@@ -271,6 +273,7 @@ step 3 also changes), `HealthFormManager`, `InventoryManager` /
   form), `/edit-check-in/{id}` (edits the whole booking), `/view-check-in`,
   `/delete-check-in/{id}` (one pet), `/delete-booking/{id}`, `POST /check-in/booking/prune`
   (after an edit; web so it can see a staff session), `/drop-in`, `/petstaff/dashboard`,
+  `/petstaff/check-ins` (search) + `/petstaff/check-ins/{code}` (booking detail),
   `/petstaff/terms`, `/signatures` (store/show), `/petstaff/check-in/{id}/document`,
   `/health`, admin monitoring.
 - `routes/api.php` — form API: `/api/checkin/autosave` (a no-op stub),
@@ -421,7 +424,9 @@ the same code.
 4. **Shown on** `/view-check-in`, the staff dashboard, the drop-in confirmation, the PDF
    (`bookingCode` in the transformer output), the confirmation and drop-in emails.
    **Not** the drop-out email (Plan 06 #6 removed ids from checkout on purpose).
-5. Search by code is planned in `ai/plans/active/09-staff-check-in-search.md`.
+5. **Staff search** by code / phone / name is built (`CheckInSearch`, Plan 09 Part 1).
+   **Clients cannot look a booking up by code yet** — codes are sequential, so the code
+   alone must never open a booking; Plan 09 Part 3 pairs it with the phone (Avianca-style).
 
 ## 6d. Printing: the document is UPLOADED, never linked
 

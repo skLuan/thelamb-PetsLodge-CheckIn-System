@@ -147,8 +147,8 @@ class CheckInSummaryUpdater {
         const receiptIdEl = this.summaryContainer.querySelector('[data-receipt-id]');
         const receiptDateEl = this.summaryContainer.querySelector('[data-receipt-date]');
 
-        if (receiptIdEl && checkinData.id) {
-            receiptIdEl.textContent = checkinData.id;
+        if (receiptIdEl && (checkinData.bookingCode || checkinData.id)) {
+            receiptIdEl.textContent = checkinData.bookingCode || checkinData.id;
         }
 
         if (receiptDateEl && checkinData.date) {

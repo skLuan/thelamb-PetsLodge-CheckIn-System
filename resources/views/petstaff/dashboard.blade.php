@@ -9,6 +9,18 @@
             </a>
         </div>
 
+        {{-- Plan 09: find any booking by code, phone or name. --}}
+        <form action="{{ route('petstaff.check-ins.index') }}" method="GET" role="search"
+            class="mb-8 flex flex-col sm:flex-row gap-2">
+            <label for="check-in-search" class="sr-only">Search check-ins</label>
+            <input id="check-in-search" type="search" name="q" autocomplete="off"
+                placeholder="Search by check-in code (PL-2026-00123), phone or name"
+                class="flex-1 rounded border-gray-300 focus:border-green focus:ring-green">
+            <button type="submit" class="px-6 py-2 bg-green text-white rounded hover:bg-green-dark transition">
+                Search
+            </button>
+        </form>
+
         @if (session('success'))
             <div class="mb-4 p-4 bg-green-lightest border border-green text-green rounded">
                 {{ session('success') }}
