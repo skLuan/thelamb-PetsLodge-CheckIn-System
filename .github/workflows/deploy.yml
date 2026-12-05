@@ -5,10 +5,11 @@
 #
 # Safety switches:
 #   - Manual runs default to an rsync DRY RUN (nothing is uploaded or migrated).
-#   - Pushes to main deploy only when the repo variable DEPLOY_ON_PUSH is 'true'.
-#     Leave it unset until a dry run and one real manual deploy have been checked.
+#   - Pushes to main deploy only when the REPOSITORY variable DEPLOY_ON_PUSH is 'true'
+#     (an environment variable of that name is invisible to the job-level `if:`).
 #
-# No test gate yet: 4 tests are known-red (AGENTS.md §4), so it could never pass.
+# Test gate: the `test` job (tests.yml, the full PHPUnit suite against MySQL) must
+# pass before `deploy` starts — for manual runs and for pushes to main alike.
 name: Deploy to Hostinger
 
 on:
@@ -35,7 +36,12 @@ env:
   DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '0' }}
 
 jobs:
+  test:
+    if: github.event_name == 'workflow_dispatch' || vars.DEPLOY_ON_PUSH == 'true'
+    uses: ./.github/workflows/tests.yml
+
   deploy:
+    needs: test
     if: github.event_name == 'workflow_dispatch' || vars.DEPLOY_ON_PUSH == 'true'
     runs-on: ubuntu-latest
     environment:
