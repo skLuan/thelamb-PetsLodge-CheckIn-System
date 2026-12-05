@@ -35,6 +35,9 @@
                                 <div class="flex justify-between items-start mb-3">
                                     <div>
                                         <h3 class="text-lg font-semibold text-gray-800">{{ $checkIn->pet->name }}</h3>
+                                        @if ($checkIn->booking_code)
+                                            <p class="text-sm font-mono font-semibold text-green-dark">{{ $checkIn->booking_code }}</p>
+                                        @endif
                                         <p class="text-sm text-gray-600">Owner: {{ $checkIn->user->name }}</p>
                                         <p class="text-sm text-gray-600">Type:
                                             {{ $checkIn->pet->kindOfPet->name ?? 'N/A' }}</p>
@@ -89,6 +92,9 @@
                                 <div class="flex justify-between items-start mb-3">
                                     <div>
                                         <h3 class="text-lg font-semibold text-gray-800">{{ $checkIn->pet->name }}</h3>
+                                        @if ($checkIn->booking_code)
+                                            <p class="text-sm font-mono font-semibold text-green-dark">{{ $checkIn->booking_code }}</p>
+                                        @endif
                                         <p class="text-sm text-gray-600">Owner: {{ $checkIn->user->name }}</p>
                                         <p class="text-sm text-gray-600">Type:
                                             {{ $checkIn->pet->kindOfPet->name ?? 'N/A' }}</p>

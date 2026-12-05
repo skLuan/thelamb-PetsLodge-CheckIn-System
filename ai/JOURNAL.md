@@ -10,6 +10,31 @@
 
 ---
 
+## Session 2026-12-05 (b) — Plan 06 #7: booking code `PL-2026-00031`
+
+**Branch:** `feature/06-booking-code` off `develop` — **uncommitted, not deployed**.
+
+- Decisions with the user: one code per booking, `PL-{year}-{first row id}`, shown on
+  `/view-check-in`, staff dashboard, drop-in (page + PDF), confirmation + drop-in emails.
+  Details and implementation in Plan 06 Execution notes; AGENTS §6e is the rule set.
+- Additive migration with backfill (`BookingCodeBackfill`), verified on the dev DB incl.
+  rollback. Tests: `BookingCodeTest` 14 new; suite **184/0**.
+- Trap hit: bare `Event::fake()` silences the model hook — recorded in CLAUDE.md §4.
+- Searched-for feature (staff search) **planned only**: `ai/plans/active/09-staff-check-in-search.md`.
+- Visual check of `/view-check-in` in the browser pane: "Check-in PL-2026-00031 for:" with
+  all 4 pets. Dashboard and drop-in only checked by tests (they need a staff login).
+- Pre-existing bug noted, not fixed: `/view-check-in` with a booking throws in
+  `PopupManager.initializeFeedingMedicationPopup()` (no popup on that page).
+
+### Left for a human
+
+- **Before deploying this branch: back up the production DB** — the migration writes a
+  code to every existing `check_ins` row (additive, reversible, but it is the first data
+  write on live rows).
+- Answer Plan 09's open questions before the search is built.
+
+---
+
 ## Session 2026-12-05 — Bug 2 deployed; deploy now gated by the test suite
 
 **Branches:** `develop` ← merge of `fix/05-cookie-stabilization` (`80bc8ff`, suite 170/0),

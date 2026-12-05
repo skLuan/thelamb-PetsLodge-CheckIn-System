@@ -31,6 +31,44 @@ Small tasks from the Notion board "Form PetsLogde v1.0". Each is ≤ a few hours
 - Not verified in the browser or test suite: the Docker `app` container cannot start because
   `.env.docker` was replaced by an empty directory on the host (see journal).
 
+## Execution notes — 2026-12-05 #7 booking code (`feature/06-booking-code`)
+
+Unpaused by the user. Goal stated: a traceable code staff can search by (search itself
+planned in `active/09-staff-check-in-search.md`, not built).
+
+Decisions taken with the user (deviations from the row above: column is `booking_code`,
+not `public_code`, and it is per booking, not per row):
+
+- **One code per booking** — every pet row of a visit shares it.
+- **Format `PL-{year}-{first row id, 5 digits}`**, e.g. `PL-2026-00031`: unique without a
+  counter table; numbers skip, which is fine for a lookup code.
+- **Shown on:** `/view-check-in` (replaces "Check-in ID# 0031"), staff dashboard (every
+  card), drop-in confirmation (pre- and post-print), the printed PDF (replaces
+  "Receipt ID"), the check-in confirmation email (once, not per pet) and the drop-in
+  email. **Not** the drop-out email (#6 removed the id from checkout on purpose).
+
+Implementation:
+
+- Migration `2026_12_05_120000_add_booking_code_to_check_ins_table` — nullable, indexed,
+  additive; backfills existing rows via `App\Services\BookingCodeBackfill`. Reversible.
+  Verified on the dev DB: 11 rows → 5 bookings, 0 uncoded; rollback + re-migrate clean.
+- `CheckIn::booted()` `created` hook: a new open row joins the owner's open booking's code
+  (second pet, pet added while editing), else builds one from its own id.
+  `CheckIn::codeFor()` is the single formatter.
+- Backfill grouping: open rows of an owner = the current booking (as `/view-check-in`);
+  closed rows within 30 min of the booking's first row = one booking (the confirmation
+  email's coalescing window).
+- `CheckInTransformer` adds `bookingCode` to the cookie-format summary (drop-in page, PDF).
+- **Gotcha:** a bare `Event::fake()` silences Eloquent's `created` event too, so rows made in
+  such tests have **no** code. `BookingCodeTest` fakes only the mail events.
+
+Tests: `BookingCodeTest` (14) — assignment through the real step 1→5 flow, backfill,
+every screen/email; `ViewCheckInBookingTest` updated for the new header. Suite 184/0.
+
+Found, not fixed (pre-existing): `/view-check-in` with a booking logs
+`TypeError … reading 'querySelector'` from `PopupManager.initializeFeedingMedicationPopup()`
+— the page loads `form-processor.js` but has no feeding popup. One-line guard.
+
 ## Rules
 
 - One commit per item, message referencing the Notion task name.
@@ -43,3 +81,4 @@ Small tasks from the Notion board "Form PetsLogde v1.0". Each is ≤ a few hours
 - [ ] Items 2–6 merged with screenshots.
 - [ ] 1 confirmed done by Simon.
 - [ ] 7–8 either done (if unpaused) or explicitly deferred to v1.1 in the master plan.
+      *(#7 done 2026-12-05, pending deploy; #8 still paused.)*

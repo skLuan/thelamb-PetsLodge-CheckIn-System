@@ -99,6 +99,8 @@ Older journal entries and done plans mention `AIplans/`, `plans/` and a root
   visit still gets a new `pets` row. Don't widen the match without a product decision.
 - There is **no public `/register`** (it made everyone `ADMIN`). Staff logins come from
   `php artisan staff:create`.
+- A bare **`Event::fake()` also fakes Eloquent model events**, so `CheckIn`'s `created` hook
+  never assigns a `booking_code` in such tests. Fake only the events you mean (`AGENTS.md` §6e).
 
 ## 5. Open items waiting on a human
 
