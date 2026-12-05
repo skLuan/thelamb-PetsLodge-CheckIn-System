@@ -105,7 +105,8 @@ Older journal entries and done plans mention `AIplans/`, `plans/` and a root
 Check `ai/JOURNAL.md` for the current list; as of the last session:
 
 - Production email works end to end (real check-in → queue → hPanel cron → Hostinger SMTP,
-  2026-11-30; Plan 02 is done). SPF/DKIM still unchecked (`dig TXT petlodge.fun`).
+  2026-11-30; Plan 02 is done). DNS checked 2026-12-05: SPF includes Hostinger, DKIM
+  selector `hostingermail-a` active, DMARC `p=none` (monitor only — tighten later).
 - **No staff user exists in production yet** (`staff:create` is deployed since
   2026-11-30). On the server, in `~/domains/petlodge.fun`:
   `/opt/alt/php83/usr/bin/php artisan staff:create you@example.com --name=… --phone=…`.
