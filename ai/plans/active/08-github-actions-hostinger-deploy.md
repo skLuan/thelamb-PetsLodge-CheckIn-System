@@ -314,8 +314,8 @@ To unlock `optimize` later, move those 3 closures into controller actions.
 
 ### Tests as a gate
 
-> **Update 2026-11-30:** the suite is all green (170/0) since Plan 05, so the gate can be
-> added now.
+> **DONE 2026-12-05:** `.github/workflows/tests.yml` (PHPUnit on MySQL 8) is called by
+> `deploy.yml`'s `test` job, and `deploy` `needs: test`. See "Test gate" below.
 
 Both reference repos run tests before deploying. PetsLodge cannot yet: 4 tests are
 known-red (`AGENTS.md` §4), so the gate would never pass. Either fix those first (Plan 05
@@ -369,18 +369,27 @@ test` and add it later. Don't paper over it with `continue-on-error`.
 
 ## Acceptance criteria
 
-- [ ] A push to `main` produces a working site with **no manual step**.
-- [ ] `https://petlodge.fun/` → 200; a deep route (`/check-in`) → 200, not 404.
-- [ ] The leak loop passes: `/.env`, `/vendor/autoload.php`, `/storage/logs/laravel.log`,
+- [x] A push to `main` produces a working site with **no manual step**.
+      *(2026-12-05: push of `80bc8ff` deployed by itself, run 47555485700, smoke green.)*
+- [x] `https://petlodge.fun/` → 200; a deep route (`/check-in`) → 200, not 404.
+      *(`/` is a 302 to `/check-in` by design; `/check-in` 200.)*
+- [x] The leak loop passes: `/.env`, `/vendor/autoload.php`, `/storage/logs/laravel.log`,
       `/storage/app/signatures/` all non-200. **This is the security fix.**
+      *(403 / 404 / 403 / 301→404, every deploy's smoke test and by hand 2026-11-30.)*
 - [ ] Console clean; assets load from `/build/assets/…`; no `public/hot` on the server.
+      *(Assets ✓ from `/build/assets/`, `public/hot` blocked by the release guard. Console:
+      headless Chrome logged one 403 for the `/check-in` document while the page still
+      loaded fully; curl with the same user agent gets 200 — most likely Hostinger's CDN
+      (`hcdn`) bot check. Needs one look in a normal browser.)*
 - [ ] A drop-in produces a PDF and a signature, each readable only via its authenticated route.
-- [ ] `storage/app/signatures/` still holds every pre-migration file (and the Step 0 backup exists).
-- [ ] `readlink public_html` → `public`.
-- [ ] `php artisan migrate:status` all run; `jobs` table present.
+- [x] ~~`storage/app/signatures/` still holds every pre-migration file (and the Step 0 backup exists).~~
+      *N/A: fresh domain, no layout migration and no pre-existing signatures (2026-11-27).*
+- [x] `readlink public_html` → `public`. *(Created by hand 2026-11-27, see First deployment.)*
+- [x] `php artisan migrate:status` all run; `jobs` table present.
+      *(Every deploy runs `migrate --force`; the queued email path works, so `jobs` exists.)*
 - [x] A queued email arrives within ~2 minutes of the cron tick, From `no-reply@petlodge.fun`.
       *(Confirmed 2026-11-30: the confirmation email from a real production check-in arrived.)*
-- [ ] Two consecutive deploys are safe.
+- [x] Two consecutive deploys are safe. *(2026-11-30 ×2, 2026-12-01, 2026-12-05.)*
 
 ---
 
@@ -503,3 +512,24 @@ The push run was **skipped** (see below); deployed with
   `queue:restart`, smoke test. Independently re-checked: `/register` 404,
   `POST /api/checkin/submit` 404, `/check-in` 200, `/.env` 403, `/vendor/autoload.php` 404,
   `/storage/logs/laravel.log` 403, `/storage/app/signatures/` 301 → 404.
+
+### Test gate — 2026-12-05 (`feature/08-test-gate`)
+
+Context: `DEPLOY_ON_PUSH=true` was set as a **repository** variable on 2026-12-01, so
+since then every push to `main` deployed — with **no tests run at all**. Today's push of
+`80bc8ff` (Plan 05 Bug 2) went live that way (a manual dry run started at the same second
+and showed the server already had the new bundle).
+
+- `.github/workflows/tests.yml`: PHPUnit on `ubuntu-latest` with a `mysql:8.0` service
+  (`petslodge_testing`, empty root password), PHP 8.3, composer **with** dev, Vite build
+  (feature tests render views that call `@vite`), `.env` from `.env.example`. Triggers:
+  push (all branches except `main`), pull_request, workflow_dispatch, workflow_call.
+  No Redis needed — `phpunit.xml` forces array cache/session and a sync queue.
+- `deploy.yml`: new `test` job (`uses: ./.github/workflows/tests.yml`) with the same `if:`
+  as `deploy`; `deploy` now `needs: test`.
+- No `concurrency:` in `tests.yml`: in a called workflow `github.event_name` is the
+  caller's (`push`), so a cancel-in-progress group would let a second push to `main`
+  cancel the tests of a deploy already running.
+- First CI run (branch push, run 47556211653): **170 passed**, same as local.
+- The repository was renamed to `skLuan/thelamb-PetsLodge-CheckIn-System`; local `origin`
+  updated. The old URL still redirects.

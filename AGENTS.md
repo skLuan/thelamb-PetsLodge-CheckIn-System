@@ -174,7 +174,8 @@ php artisan test --filter=SomeTest              # single test
 > `scripts/qa/cdp.mjs` is the shared client (how to start Chrome is in its header).
 
 **The suite is all green since 2026-11-30: 170 passed / 0 failed** (Plan 05). The gate is
-now "**everything passes**". The four tests that used to be red were fixed, not skipped:
+now "**everything passes**" — and it is enforced: `.github/workflows/tests.yml` runs it in
+CI (MySQL 8) on every branch push, and `deploy.yml` will not deploy unless it passes. The four tests that used to be red were fixed, not skipped:
 `ExampleTest` (asserts `/` → `/check-in`), `Auth\RegistrationTest` (registration is closed —
 `routes/auth.php` in §5), and `CheckInSubmissionTest` (rewritten against the real step1→step5 flow; the
 dead `/api/checkin/submit` endpoint it targeted was removed).

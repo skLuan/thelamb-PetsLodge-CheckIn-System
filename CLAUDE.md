@@ -110,9 +110,12 @@ Check `ai/JOURNAL.md` for the current list; as of the last session:
   2026-11-30). On the server, in `~/domains/petlodge.fun`:
   `/opt/alt/php83/usr/bin/php artisan staff:create you@example.com --name=… --phone=…`.
   Email and phone are unique in `users` — one already used by a client check-in is refused.
+- **Every push to `main` deploys to production** (`DEPLOY_ON_PUSH=true` as a repo variable
+  since 2026-12-01), gated by the full PHPUnit suite (`tests.yml`, since 2026-12-05). Merge
+  to `main` only what should go live. The leftover `DEPLOY_ON_PUSH` on the `production`
+  **environment** does nothing and can be deleted.
 - GitHub `production` **environment** variables override repo variables in the deploy
-  job; keep `HOSTINGER_PHP` a full path there. `DEPLOY_ON_PUSH` only works as a **repo**
-  variable (the job `if:` can't see environment vars).
+  job; keep `HOSTINGER_PHP` a full path there.
 - `LODGE_*` contact fields: phone added to `.env.production` 2026-11-30, the rest pending.
   The **server** `.env` needs them too, then `php artisan config:cache`.
 - `.env.docker` holds the **live PrintNode key**. It is gitignored — keep it that way.
