@@ -100,7 +100,7 @@
                         <div class="flex justify-between items-center">
                             <div>
                                 <h4 class="text-lg font-semibold">
-                                    Check-in ID# {{ str_pad($booking->id, 4, '0', STR_PAD_LEFT) }} for:
+                                    Check-in <span class="font-mono">{{ $booking->booking_code }}</span> for:
                                 </h4>
                                 <h2 class="text-xl font-bold text-green-dark">
                                     {{ $petLabels->implode(', ') }}

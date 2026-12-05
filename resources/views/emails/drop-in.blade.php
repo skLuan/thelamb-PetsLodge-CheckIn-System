@@ -23,8 +23,8 @@
         <tr>
             <td style="padding:16px 20px; font-size:14px; color:#54595F;">
                 <p style="margin:0 0 4px 0;">
-                    <strong style="color:#4D723C;">Check-in ID:</strong>
-                    #{{ str_pad($checkIn->id, 4, '0', STR_PAD_LEFT) }}
+                    <strong style="color:#4D723C;">Check-in:</strong>
+                    <span style="font-family:'Courier New',Courier,monospace; font-weight:700;">{{ $checkIn->booking_code ?? '#'.str_pad($checkIn->id, 4, '0', STR_PAD_LEFT) }}</span>
                 </p>
                 <p style="margin:0;">
                     <strong style="color:#4D723C;">Dropped in:</strong>

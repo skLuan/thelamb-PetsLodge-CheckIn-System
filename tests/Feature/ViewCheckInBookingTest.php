@@ -99,8 +99,9 @@ class ViewCheckInBookingTest extends TestCase
         $response->assertDontSee('Ghost');
 
         $html = $response->getContent();
-        $this->assertSame(1, substr_count($html, 'Check-in ID#'), 'one booking card, not one per pet');
-        $this->assertStringContainsString('Check-in ID# '.str_pad($first->id, 4, '0', STR_PAD_LEFT), $html);
+        $this->assertSame(1, substr_count($html, $first->fresh()->booking_code), 'one booking card, not one per pet');
+        // Plan 06 #7: the booking code replaced the padded row id.
+        $this->assertStringNotContainsString('Check-in ID#', $html);
         $this->assertSame(1, substr_count($html, 'Blue collar'), 'shared items are listed once');
     }
 

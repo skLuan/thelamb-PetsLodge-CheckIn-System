@@ -17,6 +17,9 @@
             <div id="pre-print-state">
                 <div class="bg-white p-4 rounded-md shadow-md mx-auto mb-6">
                     <h1 class="text-2xl font-bold text-center">Check-in Summary</h1>
+                    @if (! empty($checkinData['bookingCode']))
+                        <p class="text-center font-mono text-lg font-semibold text-green-dark pt-1" data-booking-code>{{ $checkinData['bookingCode'] }}</p>
+                    @endif
                     <p class="text-lg text-center pt-1 pb-6">Please review your check-in details before proceeding.</p>
                     <!-- CheckInSummary Component -->
                     <x-check-in-summary :checkinData="session('checkin_data', $checkinData ?? [])" />
@@ -82,6 +85,9 @@
             <div id="post-print-state" class="hidden">
                 <div class="bg-white p-4 rounded-md shadow-md mx-auto mb-6">
                     <h1 class="text-2xl font-bold text-center">Drop-in created</h1>
+                    @if (! empty($checkinData['bookingCode']))
+                        <p class="text-center font-mono text-lg font-semibold text-green-dark pt-1">{{ $checkinData['bookingCode'] }}</p>
+                    @endif
                     <p class="text-lg text-center pt-1 pb-6">Please proceed to the drop-in area for:</p>
                     <!-- CheckInSummary Component - Pet Details Only -->
                     <div id="pet-details-only" class="text-left text-sm text-gray-600" data-check-in-summary>

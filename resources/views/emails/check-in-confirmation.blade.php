@@ -18,6 +18,14 @@
         and we're looking forward to the visit.
     </p>
 
+    @php($bookingCodes = $checkIns->pluck('booking_code')->filter()->unique())
+    @if ($bookingCodes->isNotEmpty())
+        <p style="margin:0 0 20px 0; font-size:16px;">
+            <strong style="color:#4D723C;">Your check-in code:</strong>
+            <span style="font-family:'Courier New',Courier,monospace; font-weight:700; color:#644A35;">{{ $bookingCodes->implode(', ') }}</span>
+        </p>
+    @endif
+
     {{-- One card per pet in this submission. --}}
     @foreach ($checkIns as $checkIn)
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
@@ -31,11 +39,6 @@
                                 ({{ $checkIn->pet->kindOfPet->name }})
                             </span>
                         @endif
-                    </p>
-
-                    <p style="margin:0 0 4px 0; font-size:14px; color:#54595F;">
-                        <strong style="color:#4D723C;">Check-in ID:</strong>
-                        #{{ str_pad($checkIn->id, 4, '0', STR_PAD_LEFT) }}
                     </p>
 
                     @if ($checkIn->check_in)

@@ -217,7 +217,9 @@
         <div class="header">
             <h1>Check-In Summary</h1>
             <div class="header-info">
-                @if (isset($checkinData['id']))
+                @if (! empty($checkinData['bookingCode']))
+                    <span><strong>Check-in:</strong> {{ $checkinData['bookingCode'] }}</span>
+                @elseif (isset($checkinData['id']))
                     <span><strong>Receipt ID:</strong> {{ $checkinData['id'] }}</span>
                 @endif
                 @if (isset($checkinData['date']))

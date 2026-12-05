@@ -9,7 +9,7 @@ class CheckIn extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['check_in', 'check_out', 'pet_id', 'user_id', 'status_id', 'document_path', 'confirmation_sent_at'];
+    protected $fillable = ['check_in', 'check_out', 'pet_id', 'user_id', 'status_id', 'document_path', 'confirmation_sent_at', 'booking_code'];
 
     protected $casts = [
         'check_in' => 'datetime',
@@ -34,6 +34,48 @@ class CheckIn extends Model
      * part of the visit the client is looking at or editing.
      */
     public const CLOSED_STATUSES = ['CHECKED_OUT', 'CANCELLED'];
+
+    /**
+     * Plan 06 #7 — the booking's human-readable code, e.g. PL-2026-00123.
+     *
+     * Derived from the booking's FIRST row: its year and its id. Ids never
+     * repeat, so neither do codes, and no counter table is needed. Numbers
+     * skip (they are row ids), which is fine for a lookup code.
+     */
+    public static function codeFor(int $anchorId, \DateTimeInterface $date): string
+    {
+        return sprintf('PL-%s-%05d', $date->format('Y'), $anchorId);
+    }
+
+    /**
+     * Every new row gets a code. A pet joining the owner's still-open booking
+     * (the second pet of a submission, or one added while editing) takes that
+     * booking's code; otherwise the row starts a booking and the code is built
+     * from its own id — so it can only be set after the insert.
+     */
+    protected static function booted(): void
+    {
+        static::created(function (CheckIn $checkIn) {
+            if ($checkIn->booking_code) {
+                return;
+            }
+
+            $joinsOpenBooking = $checkIn->check_out === null
+                && ! in_array($checkIn->status?->name, self::CLOSED_STATUSES, true);
+            // Don't leave a lazily-loaded status cached on an instance callers keep using.
+            $checkIn->unsetRelation('status');
+
+            $code = $joinsOpenBooking
+                ? static::openBookingOf($checkIn->user_id)
+                    ->whereKeyNot($checkIn->id)
+                    ->whereNotNull('booking_code')
+                    ->value('booking_code')
+                : null;
+
+            $checkIn->booking_code = $code ?? static::codeFor($checkIn->id, $checkIn->check_in ?? now());
+            $checkIn->saveQuietly();
+        });
+    }
 
     /**
      * Rows still in progress. `CANCELLED` is excluded explicitly: cancelling

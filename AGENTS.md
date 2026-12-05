@@ -200,6 +200,7 @@ dead `/api/checkin/submit` endpoint it targeted was removed).
 | `app/Services/CheckInService.php`       | Core check-in business logic. |
 | `app/Services/CheckInPetService.php`    | Pet-related operations. |
 | `app/Services/CheckInUserService.php`   | User/owner operations. |
+| `app/Services/BookingCodeBackfill.php` | One-off/idempotent: gives pre-existing `check_ins` rows their booking code (run by the 2026-12-05 migration). |
 | `app/Services/PdfService.php` | Renders the check-in summary to PDF on the **private** disk; returns a relative path + `pdfBytes()`. |
 | `app/Services/PrintNodeService.php` | Uploads PDF bytes to PrintNode (`contentType: pdf_base64`). Never sends a URL. |
 | `app/Services/FakePrintNodeService.php` | Local stand-in for PrintNode (`PRINTNODE_FAKE=true`). Logs the job instead of printing; bound in `AppServiceProvider::bindPrinter()`. |
@@ -403,6 +404,24 @@ Rules that keep this from breaking:
    uses Redis + the `queue` container. Production is **Hostinger shared hosting**: no
    Redis, no daemons — `QUEUE_CONNECTION=database` (needs the `jobs` table) drained by
    a per-minute hPanel cron. Details and the cron line: `docs/DEPLOYMENT_GUIDE.md`.
+
+## 6e. The booking code (`check_ins.booking_code`, Plan 06 #7)
+
+The human-readable, searchable id of a **booking**, e.g. `PL-2026-00031`. There is no
+booking table — a booking is the owner's open rows — so every pet row of a visit stores
+the same code.
+
+1. **Format: `CheckIn::codeFor($anchorId, $date)`** → `PL-{year}-{first row id, 5 digits}`.
+   Don't format codes anywhere else.
+2. **Assigned by `CheckIn::booted()` on `created`**: an open row joins the owner's open
+   booking's code, otherwise it builds its own. Nothing else needs to set it.
+3. **`Event::fake()` with no arguments disables that hook** (it fakes Eloquent events too).
+   Tests that need codes fake only the app events:
+   `Event::fake([CheckInCompleted::class, PetDroppedIn::class, PetDroppedOut::class])`.
+4. **Shown on** `/view-check-in`, the staff dashboard, the drop-in confirmation, the PDF
+   (`bookingCode` in the transformer output), the confirmation and drop-in emails.
+   **Not** the drop-out email (Plan 06 #6 removed ids from checkout on purpose).
+5. Search by code is planned in `ai/plans/active/09-staff-check-in-search.md`.
 
 ## 6d. Printing: the document is UPLOADED, never linked
 

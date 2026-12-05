@@ -121,6 +121,8 @@ class CheckInTransformer
             'termsAccepted' => false,
             'date' => $checkIn->check_in ? $checkIn->check_in->toDateString() : now()->toDateString(),
             'id' => $checkIn->id,
+            // Plan 06 #7: the human-readable booking code (shared by every pet row).
+            'bookingCode' => $checkIn->booking_code,
         ];
     }
 
