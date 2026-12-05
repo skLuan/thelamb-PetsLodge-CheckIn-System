@@ -10,6 +10,37 @@
 
 ---
 
+## Session 2026-12-01 — Plan 05 Bug 2: draft schema, quarantine, phone rule
+
+**Branch:** `fix/05-cookie-stabilization` (fast-forwarded to `develop` first). Not deployed.
+
+- Docker was down at the start of the QA run (new day); `docker compose up -d`.
+- Done (details: Plan 05 Execution notes + `CHECKIN_COOKIE_REFACTOR_README.md` →
+  "Stabilization findings"): `schemaVersion` + `validateStoredDraft()` at init with
+  quarantine to `pl_checkin_data_backup`; the phone rule now only discards another
+  client's draft and recreates one; removed 3 write-only id cookies;
+  `resetToOriginal()` now repaints; size audit (3-pet draft 3.3 KB, 6.5 KB in edit mode).
+- **Privacy bug found (pre-existing):** with another client's draft stored, step 1 showed
+  the **previous client's name, email and phone** — `FormDataManager.js` auto-initialised
+  and painted before `form-processor.js` discarded the draft (and the module initialised
+  twice, doubling every UI repaint). Auto-init removed, ownership check moved before
+  `initialize()`, listener registration idempotent. Covered by `draft-storage.mjs`.
+- **Stale doc found:** `AGENTS.md` §8's `FormDataManager.…` console helpers never worked —
+  the managers are not globals. Only `debugCheckin()` / `debugCookies()` exist. Fixed §8.
+- QA: `scripts/qa/draft-storage.mjs` 16/16 (old JS: corrupt draft half-loads and `.map`
+  throws); `pet-selection.mjs` 17/17; console clean. Shared CDP client extracted to
+  `scripts/qa/cdp.mjs`. PHP untouched, suite still 170/0 from the merge.
+- QA Chrome stopped by filtering on `--remote-debugging-port=9333` only (not a blanket
+  `taskkill`, unlike 2026-11-30).
+
+### Left for a human
+
+- Plan 05's manual QA matrix on the real tablet (Chrome + Safari). The plan stays in
+  `active/` until then; everything else in its Definition of Done is ticked.
+- Deploy this branch when ready (`develop` → `main` → `gh workflow run deploy.yml --ref main`).
+
+---
+
 ## Session 2026-11-30 (d) — Merge everything, deploy to production
 
 - Only `fix/05-cookie-stabilization` had commits not in `develop`; every other branch

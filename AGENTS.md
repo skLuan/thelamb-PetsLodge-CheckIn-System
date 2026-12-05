@@ -171,8 +171,7 @@ php artisan test --filter=SomeTest              # single test
 > in the browser (see the debug helpers in §8) and check the browser console for errors.
 > `scripts/qa/*.mjs` are dependency-free headless-Chrome checks (CDP, Node 22+) that
 > drive the real wizard — see the header of `scripts/qa/pet-selection.mjs` for how to run.
-> Note: a fresh browser must pass **step 1** first, or the wizard drops the draft (URL
-> phone ≠ draft phone) and later steps silently save nothing.
+> `scripts/qa/cdp.mjs` is the shared client (how to start Chrome is in its header).
 
 **The suite is all green since 2026-11-30: 170 passed / 0 failed** (Plan 05). The gate is
 now "**everything passes**". The four tests that used to be red were fixed, not skipped:
@@ -325,6 +324,19 @@ Rules that keep this from breaking:
 6. **Order matters.** Editing-mode init and cookie init have race conditions if you
    reorder async steps. Preserve existing async/await ordering unless you fully
    understand it.
+7. **The draft is versioned.** `schemaVersion` (`FORM_CONFIG.DRAFT_SCHEMA_VERSION`) is
+   checked once at init by `CoreDataManager.validateStoredDraft()`: a wrong shape or a
+   newer version is moved to `pl_checkin_data_backup` and a clean draft starts. **Bump the
+   version** when you change the draft's shape incompatibly.
+8. **Reactivity only fires through `FormDataManager.updateCheckinData()`** (it calls
+   `triggerCheck()`); nothing watches storage. A write through `CoreDataManager` directly
+   will not repaint the UI.
+9. **A draft is discarded only when it belongs to another client** (non-empty phone ≠ the
+   URL's `phone`), and this happens **before** `initialize()` paints anything — otherwise
+   the next client sees the previous one's details on the shared tablet.
+10. **`form-processor.js` is the only caller of `FormDataManager.initialize()`.** The
+   module used to auto-initialise on `DOMContentLoaded` too, which painted the old draft
+   first and registered the UI listener twice. Don't add another initialiser.
 
 If you touch form state, go through **`FormDataManager`** rather than writing cookies
 directly.
@@ -499,28 +511,31 @@ Rules that keep this from breaking:
 
 ## 8. Debugging helpers (run in the browser console)
 
+Only two helpers are actually exposed on `window` (the managers are ES modules, not
+globals — the `FormDataManager.…` one-liners this section used to list never worked):
+
 ```javascript
-FormDataManager.debugCheckinData();   // dump all check-in data + cookie size
-FormDataManager.isEditingMode();      // are we editing an existing check-in?
-FormDataManager.hasDataChanged();     // has the user changed anything?
-FormDataManager.getChangeSummary();   // what changed
-FormDataManager.resetToOriginal();    // revert to original snapshot (edit mode)
-CookieReactivityManager.triggerCheck(); // force a reactivity/UI refresh
+debugCheckin();   // FormDataManager.debugCheckinData(): the draft + its size
+debugCookies();   // same, from form-processor.js
+JSON.parse(localStorage.getItem('pl_checkin_data')).data          // raw draft
+JSON.parse(localStorage.getItem('pl_checkin_data_backup') || 'null') // last quarantined draft + reason
 ```
 
 Common symptoms → look here:
 - **Form not pre-filled when editing** → `data-session-checkin` attribute valid JSON?
   editing flag set? clear cookies & reload.
 - **Changes not detected** → editing mode on? original snapshot stored?
-- **UI not updating** → reactivity listeners registered? console errors from
-  MutationObserver? try `CookieReactivityManager.triggerCheck()`.
+- **UI not updating** → was the write made through `FormDataManager.updateCheckinData()`?
+  Only that path calls `triggerCheck()` (§6 rule 8).
+- **Wizard came up empty / "Check-in draft quarantined" warning** → the stored draft had
+  a bad shape or a newer `schemaVersion`; the original is in `pl_checkin_data_backup`.
 - **"Cookie data too large"** → stale build from before the localStorage move; `npm run build` + hard reload.
 - **No JS/CSS at all, `ERR_CONNECTION_REFUSED` on `127.0.0.1:5173`** → leftover
   `public/hot` from a dev server that died. Start `npm run dev` or `rm public/hot`.
 - **JS throws against markup that looks correct** (e.g. `getElementById(...) is null`) →
   stale bundle. `public/build` is gitignored, so a `git pull` never refreshes it: run
   `npm run build` on the host. Restarting the container cannot fix this.
-  Stored size: `debugCheckinData()` (DevTools → Application → Local Storage → `pl_checkin_data`).
+  Stored size: `debugCheckin()` (DevTools → Application → Local Storage → `pl_checkin_data`).
 
 ---
 

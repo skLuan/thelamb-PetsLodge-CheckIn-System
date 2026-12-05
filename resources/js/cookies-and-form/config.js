@@ -17,6 +17,13 @@ const FORM_CONFIG = {
     // Form data lives in localStorage (~5MB). This only triggers a console warning.
     STORAGE_WARN_SIZE: 1000000,
     DEBUG_MODE: true, // Para activar logging adicional
+
+    // Shape version of the pl_checkin_data draft. Bump it when a release changes
+    // the shape incompatibly; drafts with a NEWER version (e.g. after a rollback)
+    // are quarantined instead of half-loaded. See CoreDataManager.validateStoredDraft.
+    DRAFT_SCHEMA_VERSION: 1,
+    // Where an invalid draft is moved, so it can still be inspected/recovered.
+    DRAFT_BACKUP_KEY: "pl_checkin_data_backup",
 };
 
 // Agregar validaciones para los tipos de feeding
@@ -34,6 +41,7 @@ const TIME_SLOTS = {
 };
 
 const DEFAULT_CHECKIN_STRUCTURE = {
+    schemaVersion: FORM_CONFIG.DRAFT_SCHEMA_VERSION,
     date: "",
     id: "",
     user: {

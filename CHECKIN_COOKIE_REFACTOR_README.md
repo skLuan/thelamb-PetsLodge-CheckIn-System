@@ -268,6 +268,75 @@ CookieReactivityManager.triggerCheck();
 - Backend: Laravel logs (`storage/logs/laravel.log`)
 - Database: Query logs in debug mode
 
+## Stabilization findings (Plan 05, 2026-11-30 → 2026-12-01)
+
+The "cookie" has been a **localStorage** entry since 2026-11-06 (`StorageManager`).
+This section records the failure modes found in the Plan 05 pass and what was done.
+
+### Failure-mode inventory
+
+| # | Failure mode | Symptom | Status |
+|---|---|---|---|
+| 1 | Add-vs-update decided by a global `.pill.selected` that step 3 also writes | "Add Pet" overwrote pet 0; "Save Pet" appended a duplicate | Fixed — `PetSelectionManager` |
+| 2 | Step 2 pre-filled with pet 0 when nothing was selected | Submitting duplicated pet 0 | Fixed (same change) |
+| 3 | Draft with the wrong shape (e.g. `pets` not an array) half-loaded | Wizard throws on `.forEach` / `.map` and is dead until storage is cleared | Fixed — validated at init, quarantined |
+| 4 | Draft written by a newer build (e.g. after a rollback) | Unknown fields half-loaded | Fixed — `schemaVersion` newer than the build → quarantined |
+| 5 | URL phone ≠ draft phone cleared the draft — **also when the draft had no phone yet** — and never recreated it | Every write silently went nowhere until step 1 recreated it | Fixed — only another client's draft (non-empty, different phone) is discarded, and a fresh one is created |
+| 6 | `SubmissionManager` wrote `user.id`, `pet.info.petid`, `dbCheckInId` cookies that nothing reads | Dead state uploaded with every request | Removed |
+| 7 | `resetToOriginal()` wrote through `CoreDataManager`, bypassing `triggerCheck()` | Form would keep showing edited values after a reset | Fixed in `FormDataManager.resetToOriginal()` (no caller today) |
+| 8 | Retried submission re-created pets server-side | Duplicated pets/stays after a half-failed submit | Fixed server-side (step 2 reuses a pet with an open stay) |
+| 9 | Another client's draft was discarded **after** the UI had been painted from it | On the shared front-desk tablet, step 1 showed the **previous client's name, email and phone**; pressing Next saved them | Fixed — ownership is checked before `initialize()` |
+| 10 | `FormDataManager.js` auto-initialised on its own `DOMContentLoaded`, then `form-processor.js` initialised again | Caused #9 (it painted first); UI listener registered twice, so every change repainted twice | Auto-init removed; `registerUIUpdateListener()` idempotent |
+
+### Initialisation
+
+`form-processor.js` is the **only** caller of `FormDataManager.initialize()` (it is the
+only entry point that loads the module: the wizard and `/view-check-in`). Its order is:
+read DOM flags → discard another client's draft → `initialize()` (validate/quarantine,
+create, paint) → merge session prefill. Don't add another initialiser.
+
+### Single write path
+
+Nothing outside `StorageManager` / `CookieManager` touches `document.cookie` or
+`localStorage` (verified by grep). The draft is written only by `CoreDataManager`.
+
+### Reactivity
+
+`CookieReactivityManager` does **not** watch storage: it re-reads the draft when
+`triggerCheck()` runs, which `FormDataManager.updateCheckinData()` does after every
+write. So **every UI-visible write must go through `FormDataManager`**. Writes made
+directly through `CoreDataManager` (only `EditingModeManager`'s flag updates, which
+change nothing on screen) do not repaint.
+
+### Schema version and quarantine
+
+- `DEFAULT_CHECKIN_STRUCTURE.schemaVersion` = `FORM_CONFIG.DRAFT_SCHEMA_VERSION` (1).
+- `CoreDataManager.validateStoredDraft()` runs **once**, at the start of
+  `FormDataManager.initialize()` — never on reads, which happen constantly.
+  - no `schemaVersion` → stamped and kept (drafts from before versioning);
+  - wrong shape or newer version → moved to `pl_checkin_data_backup`
+    (`{quarantinedAt, reason, data}`, latest only) and removed; a clean draft starts.
+- Bump `DRAFT_SCHEMA_VERSION` when a release changes the shape incompatibly.
+
+### Size audit
+
+A realistic 3-pet draft (3 meals + 2 medicines per pet, health notes, 5 inventory
+items, grooming), measured in Chrome on 2026-12-01:
+
+| | Bytes |
+|---|---|
+| Draft JSON | 3,258 |
+| Stored envelope | 3,299 |
+| Same data `encodeURIComponent`-ed as a cookie | 4,916 (over the 4,096 cookie cap) |
+| Edit mode (with `originalData` snapshot) | 6,508 |
+
+localStorage gives ~5 MB per origin, so no further migration is needed.
+
+### Regression checks
+
+No JS test runner exists; `scripts/qa/pet-selection.mjs` and
+`scripts/qa/draft-storage.mjs` drive the real wizard in headless Chrome over CDP.
+
 ## Conclusion
 
 This implementation provides a robust, scalable solution for managing check-in state with automatic reactivity and comprehensive backend processing. The cookie serves as the single source of truth, ensuring data consistency across the entire application while maintaining performance and security best practices.

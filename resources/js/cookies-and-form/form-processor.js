@@ -62,6 +62,21 @@ document.addEventListener("DOMContentLoaded", async function () {
          }
      }
 
+     // A draft that belongs to ANOTHER client (a different, non-empty phone) is
+     // discarded — unless editing, where the draft is the pre-populated booking.
+     // Done BEFORE initialize(): initialize() paints the UI, and discarding the
+     // draft afterwards left the previous client's name, email and phone in the
+     // step-1 fields (Plan 05, Bug 2). initialize() then creates a clean draft.
+     // A draft with no phone yet belongs to nobody and is kept: it used to be
+     // cleared too, and never recreated, so later writes silently went nowhere.
+     const phoneFromUrl = new URLSearchParams(window.location.search).get('phone');
+     const draftPhone = FormDataManager.getCheckinData()?.user?.info?.phone || '';
+     if (phoneFromUrl && typeof draftPhone === 'string' && draftPhone !== ''
+         && draftPhone !== phoneFromUrl && !isEditingMode) {
+         console.log(`Draft belongs to another phone; starting a fresh one for ${phoneFromUrl}`);
+         FormDataManager.clearCheckinData();
+     }
+
      // CRITICAL FIX #1: Initialize FormDataManager FIRST (creates cookie if needed)
      // This must happen before merging session data or setting editing mode
      await FormDataManager.initialize();
@@ -92,19 +107,6 @@ document.addEventListener("DOMContentLoaded", async function () {
              console.log('Session data already merged into this draft, keeping local changes');
          }
      }
-
-     // Check if phone number from URL differs from stored cookie data
-     const urlParams = new URLSearchParams(window.location.search);
-     const phoneFromUrl = urlParams.get('phone');
-     const existingData = FormDataManager.getCheckinData();
-
-     // If phone from URL differs from phone in cookie (if cookie exists), clear the form data
-     // UNLESS we're in editing mode (in which case we want to keep the pre-populated data)
-     if (phoneFromUrl && existingData && existingData.user && existingData.user.info &&
-          existingData.user.info.phone !== phoneFromUrl && !isEditingMode) {
-              console.log(existingData);
-          FormDataManager.clearCheckinData();
-      }
 
     // Clean up any empty/incomplete pet entries left in the cookie
     FormDataManager.cleanEmptyPets();

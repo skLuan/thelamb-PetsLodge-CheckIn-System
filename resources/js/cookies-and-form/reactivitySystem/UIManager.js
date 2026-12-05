@@ -47,6 +47,10 @@ class UIManager {
      * - May trigger immediate UI updates if data exists
      */
     static registerUIUpdateListener() {
+        // Idempotent: a second registration repainted the whole UI twice per change.
+        if (this._uiListenerRegistered) return;
+        this._uiListenerRegistered = true;
+
         CookieReactivityManager.addListener((cookieData) => {
             this.updateUIFromCookieData(cookieData);
         });

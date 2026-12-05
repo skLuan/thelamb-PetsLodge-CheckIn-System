@@ -130,6 +130,9 @@ class FormDataManager {
      * - Logs initialization status to console
      */
     static async initialize() {
+         // A draft from another build/shape is quarantined before anything reads it.
+         CoreDataManager.validateStoredDraft();
+
          // CRITICAL FIX #2: Check if editing mode is already set before creating new cookie
          // This prevents overwriting editing mode during initialization
          const existingData = CoreDataManager.getCheckinData();
@@ -1579,7 +1582,14 @@ class FormDataManager {
       * @see EditingModeManager.resetToOriginal
       */
      static resetToOriginal() {
-         return EditingModeManager.resetToOriginal();
+         const result = EditingModeManager.resetToOriginal();
+         // EditingModeManager writes through CoreDataManager, which does not
+         // notify the reactivity system — without this the form kept showing
+         // the edited values after a reset.
+         if (result) {
+             CookieReactivityManager.triggerCheck();
+         }
+         return result;
      }
  }
 
@@ -1591,10 +1601,12 @@ class FormDataManager {
  * Also exposes debugging utilities globally for development purposes.
  */
 
-// Initialize automatically when module loads
-document.addEventListener("DOMContentLoaded", async () => {
-    await FormDataManager.initialize();
-});
+// No auto-initialisation here. form-processor.js (the only entry point that loads
+// this module) calls initialize() itself, after deciding whether the stored draft
+// belongs to this client. A second DOMContentLoaded initialize() used to run first:
+// it painted the previous client's details into step 1 before form-processor could
+// discard their draft, and registered the UI listener twice (every change repainted
+// twice). Plan 05, Bug 2.
 
 /**
  * Global debug function for development and troubleshooting

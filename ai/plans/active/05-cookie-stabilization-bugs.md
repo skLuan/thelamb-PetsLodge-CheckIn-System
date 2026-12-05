@@ -46,11 +46,12 @@ Systematic pass, not whack-a-mole:
 
 ## Definition of done
 
-- [ ] Bug 1 fixed with QA steps passing.
-- [ ] Cookie schema versioned + validated on load; corrupt cookie recovers gracefully.
-- [ ] Size audit documented (actual bytes for a 3-pet check-in) + decision if migration needed.
-- [ ] Idempotent step endpoints with tests.
-- [ ] Findings written into `CHECKIN_COOKIE_REFACTOR_README.md`.
+- [x] Bug 1 fixed with QA steps passing.
+- [x] Cookie schema versioned + validated on load; corrupt cookie recovers gracefully.
+- [x] Size audit documented (actual bytes for a 3-pet check-in) + decision if migration needed.
+- [x] Idempotent step endpoints with tests.
+- [x] Findings written into `CHECKIN_COOKIE_REFACTOR_README.md`.
+- [ ] Manual QA matrix on the real tablet (Chrome + Safari) — human.
 
 ---
 
@@ -123,8 +124,41 @@ it, so `addPetToCheckin` returns `false` silently until step 1's `updateCheckinD
 recreates it. Harmless in the normal flow (step 1 always comes first), but it is a
 silent no-op path.
 
+### Bug 2 — general stabilization: DONE (2026-12-01)
+
+Full write-up, inventory table and size audit: `CHECKIN_COOKIE_REFACTOR_README.md` →
+"Stabilization findings".
+
+1. **Failure-mode inventory** — 8 modes, all fixed (table in the README).
+2. **Single write path** — already true (grep). Removed the three write-only id cookies
+   in `SubmissionManager` (`user.id`, `pet.info.petid`, `dbCheckInId`; nothing read them).
+3. **Schema version + quarantine** — `schemaVersion` in the draft;
+   `CoreDataManager.validateStoredDraft()` at init: legacy drafts stamped, bad shape or a
+   newer version moved to `pl_checkin_data_backup`. Deviation from the plan text: it runs
+   once at init, not inside every load — reads are constant and must not write.
+   Also fixed the phone rule in `form-processor.js` (found during Bug 1): only a draft
+   with a **different, non-empty** phone is discarded, and a fresh one is created.
+4. (2026-11-06) localStorage. Size now measured: 3-pet draft 3.3 KB, 6.5 KB in edit mode.
+5. **Reactivity audit** — reactivity only fires through `FormDataManager.updateCheckinData`;
+   the one UI-relevant bypass was `resetToOriginal()` → now triggers a check.
+   **Double initialisation found:** `FormDataManager.js` auto-initialised on its own
+   `DOMContentLoaded` before `form-processor.js` initialised again. It registered the UI
+   listener twice (every change repainted twice) and painted the stored draft before
+   ownership was checked — on the shared tablet, step 1 showed the **previous client's
+   name, email and phone** (pre-existing; reproduced in headless Chrome). Auto-init
+   removed, listener registration made idempotent, ownership check moved before
+   `initialize()`.
+   Also found: the console helpers in `AGENTS.md` §8 never existed (`FormDataManager` and
+   `CookieReactivityManager` are not globals); §8 corrected.
+
+**Verification:** `scripts/qa/draft-storage.mjs` 16/16 on this build (incl. "step 1 does
+not show the previous client"); `/view-check-in` and `/check-in` load with a clean console; on the previous JS the
+corrupt-draft case half-loads `pets: {broken: true}` and the script's own `.map` throws,
+exactly as the wizard did. `scripts/qa/pet-selection.mjs` still 17/17. Console clean.
+PHP suite unchanged (no PHP touched): 170/0.
+
 ### Still open
 
-- Bug 2 items 1, 2, 3 and 5 (failure-mode inventory, rogue `document.cookie` writes,
-  schema version + quarantine on load, reactivity audit). Item 4 was done 2026-11-06.
-- Findings into `CHECKIN_COOKIE_REFACTOR_README.md`.
+- The plan's **manual QA matrix on real devices** (Chrome + Safari on the tablet): full flow
+  1 / 3 pets, reload at every step, back-navigation, add→edit→delete cycles, storage
+  cleared mid-flow. Only desktop headless Chrome has been exercised.

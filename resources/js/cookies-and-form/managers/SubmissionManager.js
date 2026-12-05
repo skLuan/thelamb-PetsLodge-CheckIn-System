@@ -7,7 +7,6 @@
  */
 
 import { FormDataManager } from "../FormDataManager.js";
-import { CookieManager } from "../CookieManager.js";
 
 class SubmissionManager {
     /**
@@ -47,10 +46,6 @@ class SubmissionManager {
                 throw new Error(`Step 1 failed: ${userResult.message}`);
             }
 
-            // Store user ID in cookie
-            CookieManager.setCookie("user.id", userResult.data.user_id);
-            console.log(`💾 [${new Date().toISOString()}] User ID stored in cookie: ${userResult.data.user_id}`);
-
             // Process each pet sequentially (steps 2-5 per pet)
             const pets = checkinData.pets || [];
             if (pets.length === 0) {
@@ -77,9 +72,7 @@ class SubmissionManager {
                     throw new Error(`Step 2 failed for ${petName}: ${petResult.message}`);
                 }
 
-                CookieManager.setCookie("pet.info.petid", petResult.data.pet_id);
                 submittedPetIds.push(petResult.data.pet_id);
-                console.log(`💾 [${new Date().toISOString()}] Pet ID stored in cookie: ${petResult.data.pet_id}`);
 
                 // Step 3: Send Pet Health, Feeding, and Medication
                 console.log(`🏥 [${new Date().toISOString()}] Step 3: Sending pet health data for ${petName}...`);
@@ -101,8 +94,6 @@ class SubmissionManager {
                 }
 
                 lastCheckinId = checkinResult.data.checkin_id;
-                CookieManager.setCookie("dbCheckInId", lastCheckinId);
-                console.log(`💾 [${new Date().toISOString()}] Check-in ID stored in cookie: ${lastCheckinId}`);
 
                 // Step 5: Send Extra Info
                 console.log(`📦 [${new Date().toISOString()}] Step 5: Sending extra info for ${petName}...`);

@@ -14,51 +14,10 @@
 // It clears localStorage for localhost:8080 at the start and the end.
 // Against the pre-fix code it fails with ["Charlie","Bravo"]: "Add Pet" after
 // step 3's "Same feeding for all" overwrote the first pet.
-const BASE = 'http://localhost:8080';
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+import { BASE, connect, checker } from './cdp.mjs';
 
-const target = await (await fetch('http://127.0.0.1:9333/json/new?about:blank', { method: 'PUT' })).json();
-const ws = new WebSocket(target.webSocketDebuggerUrl);
-await new Promise((r) => ws.addEventListener('open', r, { once: true }));
-
-let id = 0;
-const pending = new Map();
-const consoleErrors = [];
-ws.addEventListener('message', (ev) => {
-    const msg = JSON.parse(ev.data);
-    if (msg.id && pending.has(msg.id)) {
-        pending.get(msg.id)(msg);
-        pending.delete(msg.id);
-    } else if (msg.method === 'Runtime.exceptionThrown') {
-        consoleErrors.push('EXCEPTION ' + (msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text));
-    } else if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') {
-        consoleErrors.push('console.error ' + msg.params.args.map((a) => a.value ?? a.description).join(' '));
-    } else if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') {
-        consoleErrors.push('log ' + msg.params.entry.text + ' ' + (msg.params.entry.url || ''));
-    }
-});
-const send = (method, params = {}) => new Promise((resolve) => {
-    const mid = ++id;
-    pending.set(mid, resolve);
-    ws.send(JSON.stringify({ id: mid, method, params }));
-});
-const evaluate = async (expression) => {
-    const res = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-    if (res.result?.exceptionDetails) throw new Error(res.result.exceptionDetails.exception?.description || 'eval error');
-    return res.result?.result?.value;
-};
-const load = async (url) => {
-    await send('Page.navigate', { url });
-    for (let i = 0; i < 60; i++) {
-        await sleep(250);
-        if ((await evaluate('document.readyState')) === 'complete' && (await evaluate('!!document.querySelector("#petInfoForm")'))) break;
-    }
-    await sleep(1500); // deferred module + init
-};
-
-await send('Page.enable');
-await send('Runtime.enable');
-await send('Log.enable');
+const { evaluate, load, consoleErrors, close } = await connect();
+const { check, failed } = checker();
 
 const goStep = (n) => evaluate(`(async () => { document.querySelectorAll('#stepProgress .circle')[${n - 1}].click(); await new Promise(r => setTimeout(r, 600)); })()`);
 const pets = () => evaluate(`(() => { const raw = localStorage.getItem('pl_checkin_data'); if (!raw) return []; const env = JSON.parse(raw); const d = env.data ?? env; return (d.pets || []).map(p => p.info?.petName); })()`);
@@ -75,13 +34,7 @@ const fillAndSubmit = (name, type, breed, color) => evaluate(`(async () => {
 })()`);
 const clickPill = (name) => evaluate(`(async () => { [...document.querySelectorAll('#petPillsContainer .pill')].find(p => p.textContent.trim() === '${name}')?.click(); await new Promise(r => setTimeout(r, 400)); })()`);
 
-const results = [];
-const check = (label, actual, expected) => {
-    const ok = JSON.stringify(actual) === JSON.stringify(expected);
-    const line = `${ok ? 'PASS' : 'FAIL'}  ${label}: ${JSON.stringify(actual)}${ok ? '' : '  (expected ' + JSON.stringify(expected) + ')'}`;
-    results.push(line);
-    console.log(line);
-};
+
 
 // Fresh draft on step 2
 await load(`${BASE}/new-form?phone=5550009999`);
@@ -142,5 +95,5 @@ check('reload keeps pets', await pets(), ['Bravo', 'Charlie2', 'Delta']);
 console.log('\nConsole errors (' + consoleErrors.length + '):');
 consoleErrors.forEach((e) => console.log('  ' + e));
 await evaluate('localStorage.clear()');
-ws.close();
-process.exit(results.some((r) => r.startsWith('FAIL')) ? 1 : 0);
+close();
+process.exit(failed() || consoleErrors.length ? 1 : 0);
