@@ -533,3 +533,15 @@ and showed the server already had the new bundle).
 - First CI run (branch push, run 47556211653): **170 passed**, same as local.
 - The repository was renamed to `skLuan/thelamb-PetsLodge-CheckIn-System`; local `origin`
   updated. The old URL still redirects.
+
+### Mail DNS — checked 2026-12-05 (read-only, public resolver 1.1.1.1)
+
+| Record | Value | Verdict |
+|---|---|---|
+| SPF (`petlodge.fun` TXT) | `v=spf1 include:_spf.mail.hostinger.com ~all` | OK for Hostinger SMTP |
+| DKIM `hostingermail-a._domainkey` | CNAME → `hostingermail-a.dkim.mail.hostinger.com`, RSA key | Active |
+| DKIM `hostingermail-b/-c._domainkey` | CNAMEs with empty `p=` | Hostinger's rotation slots — normal |
+| DMARC (`_dmarc`) | `v=DMARC1; p=none` | Monitor only; consider `p=quarantine` once mail is stable |
+| MX | `mx1.hostinger.com` (5), `mx2.hostinger.com` (10) | OK |
+
+Closes the SPF/DKIM item carried since Plan 02.

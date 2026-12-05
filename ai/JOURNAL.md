@@ -28,11 +28,13 @@
   migrations, consecutive deploys). Console check on prod: one 403 on the `/check-in`
   document in headless Chrome only (curl with the same UA → 200; likely the `hcdn` bot
   check) — left for a human look.
+- Mail DNS verified (read-only lookups): SPF includes Hostinger, DKIM `hostingermail-a`
+  active, DMARC `p=none`, MX Hostinger. Table in Plan 08.
 
 ### Left for a human
 
 - Open https://petlodge.fun/check-in in a normal browser and check the console is clean.
-- Still from before: staff user via `staff:create`, tablet QA (Plan 05), SPF/DKIM,
+- Still from before: staff user via `staff:create`, tablet QA (Plan 05),
   signatures backup, `LODGE_*` on the server. Optionally delete the no-op
   `DEPLOY_ON_PUSH` on the `production` environment.
 
