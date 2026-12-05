@@ -10,6 +10,30 @@
 
 ---
 
+## Session 2026-12-05 (c) — #7 deployed; Plan 09 Part 1: staff search
+
+- #7 committed (`b92d2c0`) and deployed via push to `main` (gate: 184 passed; migration
+  `add_booking_code_to_check_ins_table` DONE on production). No backup — the user said
+  production holds no real data yet and losing it is acceptable.
+- User's decisions for Plan 09: 6-month window + "Show more"; detail read-only + current
+  actions; staff and super admin only; search box on the dashboard. Planned (not built):
+  edit inside the detail page (not the wizard), and client lookup by code — paired with
+  the phone, Avianca-style, because sequential codes are guessable.
+- Built Part 1 on `feature/09-staff-check-in-search`: `CheckInSearch`,
+  `CheckInSearchController`, two views, dashboard form, `return_to` on staff actions,
+  summary component shows the code. `CheckInSearchTest` 15; suite **199/0**. Checked in
+  the browser pane as the local seeded staff user.
+- Caught while writing it: an `orWhere` inside `whereHas('user')` would have matched every
+  check-in whenever any user's email matched — grouped it.
+
+### Left for a human
+
+- Decide Plan 09 Part 2 (audit vs block edits on signed bookings) and Part 3 (phone vs last
+  name; closed visits viewable?; mask contact details?).
+- Still open: `/view-check-in` console error (`initializeFeedingMedicationPopup`), not fixed.
+
+---
+
 ## Session 2026-12-05 (b) — Plan 06 #7: booking code `PL-2026-00031`
 
 **Branch:** `feature/06-booking-code` off `develop` — **uncommitted, not deployed**.

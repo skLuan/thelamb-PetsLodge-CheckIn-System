@@ -50,7 +50,7 @@ class PetStaffDashboardController extends Controller
 
         $this->announce(fn () => PetDroppedIn::dispatch($checkIn), 'drop-in', $checkIn->id);
 
-        return redirect()->route('petstaff.dashboard')
+        return $this->backTo($request)
             ->with('success', 'Pet Dropped In successfully!');
     }
 
@@ -69,8 +69,22 @@ class PetStaffDashboardController extends Controller
 
         $this->announce(fn () => PetDroppedOut::dispatch($checkIn), 'drop-out', $checkIn->id);
 
-        return redirect()->route('petstaff.dashboard')
+        return $this->backTo($request)
             ->with('success', 'Pet checked out successfully!');
+    }
+
+    /**
+     * Where a staff action returns: the booking page it was taken from (Plan 09,
+     * `return_to` = that booking's code), otherwise the dashboard. Only a
+     * well-formed code is honoured, so the field cannot redirect off-site.
+     */
+    private function backTo(Request $request)
+    {
+        $code = (string) $request->input('return_to', '');
+
+        return preg_match('/^PL-\d{4}-\d{5,}$/', $code)
+            ? redirect()->route('petstaff.check-ins.show', $code)
+            : redirect()->route('petstaff.dashboard');
     }
 
     /**
@@ -104,7 +118,7 @@ class PetStaffDashboardController extends Controller
             'status_id' => $cancelledStatus->id,
         ]);
 
-        return redirect()->route('petstaff.dashboard')
+        return $this->backTo($request)
             ->with('success', 'Check-in cancelled successfully!');
     }
 
@@ -137,7 +151,7 @@ class PetStaffDashboardController extends Controller
         $checkIn = CheckIn::findOrFail($id);
 
         if (! $checkIn->document_path) {
-            return redirect()->route('petstaff.dashboard')
+            return $this->backTo($request)
                 ->with('error', 'No document found for this check-in.');
         }
 
@@ -148,7 +162,7 @@ class PetStaffDashboardController extends Controller
             $pdfContents = app(\App\Services\PdfService::class)->pdfBytes($checkIn->document_path);
 
             if ($pdfContents === null) {
-                return redirect()->route('petstaff.dashboard')
+                return $this->backTo($request)
                     ->with('error', 'The stored document for this check-in is missing.');
             }
 
@@ -159,14 +173,14 @@ class PetStaffDashboardController extends Controller
             ]);
 
             if ($response['success']) {
-                return redirect()->route('petstaff.dashboard')
+                return $this->backTo($request)
                     ->with('success', 'Document re-printed successfully!');
             } else {
-                return redirect()->route('petstaff.dashboard')
+                return $this->backTo($request)
                     ->with('error', 'Error re-printing document: '.($response['message'] ?? 'Unknown error'));
             }
         } catch (\Exception $e) {
-            return redirect()->route('petstaff.dashboard')
+            return $this->backTo($request)
                 ->with('error', 'Unexpected error: '.$e->getMessage());
         }
     }
