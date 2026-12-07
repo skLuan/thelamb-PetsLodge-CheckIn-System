@@ -16,6 +16,9 @@ class PopupManager {
     static initializeFeedingMedicationPopup() {
         const addFeedMedButtons = document.querySelectorAll(".btn-add-feeding-med");
         const popup = document.querySelector("#feedingMedicationPopup");
+        // Only the wizard has this popup; any other page that loads form-processor
+        // used to throw here ("reading 'querySelector'") and abort the rest of init.
+        if (!popup) return;
         const popupForm = popup.querySelector("#feedingPopupForm");
         const popButtons = popup.querySelectorAll("button");
         const submitPopBtn = popup.querySelector("button[type='submit']");

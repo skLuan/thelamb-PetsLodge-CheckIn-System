@@ -10,6 +10,33 @@
 
 ---
 
+## Session 2026-12-06 — Random booking codes, Plan 10, `/view-check-in` console fix
+
+**Branch:** `feature/06-random-booking-code` off `develop`.
+
+- User asked for Avianca-style codes: now `PL-` + 6 random unambiguous characters
+  (`PL-ACG5GK`), assigned in a `creating` hook; a migration regenerated the old
+  sequential codes (production had no real bookings — user's call). Details: Plan 06
+  "Second take".
+- Staff search adapted: no "number" search; prefix optional; phone from 4 digits. Two
+  traps caught while writing it: a bare 6-letter name ("Andrea") is a valid code shape,
+  so without the prefix code **and** names are searched; and 1–3 digits must return
+  nothing explicitly — an empty condition group is dropped by Laravel and would have
+  listed every booking.
+- Client lookup stays phone-only on purpose; code + phone planned in
+  `ai/plans/active/10-client-check-in-lookup.md` (Part 3 of Plan 09 moved there), which
+  records the user's point that a phone number alone is not a secret either.
+- `/view-check-in`: no longer loads `form-processor.js`; popup initialiser guarded.
+  Console clean in the browser pane; the page only loads `app.js` now.
+- Suite **205/0**; `pet-selection.mjs` 17/17, `draft-storage.mjs` 16/16, consoles clean.
+
+### Left for a human
+
+- Plan 10's open decisions (phone vs last name, closed visits, masking, session length).
+- Plan 09 Part 2: audit vs block edits on signed bookings.
+
+---
+
 ## Session 2026-12-05 (c) — #7 deployed; Plan 09 Part 1: staff search
 
 - #7 committed (`b92d2c0`) and deployed via push to `main` (gate: 184 passed; migration
@@ -31,6 +58,7 @@
 - Decide Plan 09 Part 2 (audit vs block edits on signed bookings) and Part 3 (phone vs last
   name; closed visits viewable?; mask contact details?).
 - Still open: `/view-check-in` console error (`initializeFeedingMedicationPopup`), not fixed.
+  *(Fixed 2026-12-06.)*
 
 ---
 

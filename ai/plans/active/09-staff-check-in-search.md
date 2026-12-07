@@ -1,13 +1,13 @@
 # Plan 09 — Check-in search by booking code (staff; clients planned)
 
 **Status:** Part 1 (staff search + read-only detail) **built 2026-12-05** on
-`feature/09-staff-check-in-search`. Part 2 (edit inside the detail page) and Part 3
-(client lookup by code) are **planned only**. Builds on Plan 06 #7 (`check_ins.booking_code`).
+`feature/09-staff-check-in-search`. Part 2 (edit inside the detail page) is **planned
+only**. The former Part 3 (client lookup by code) moved to `10-client-check-in-lookup.md`. Builds on Plan 06 #7 (`check_ins.booking_code`).
 
 ## Goal
 
 Front-desk staff type what the client gives them — the check-in code from the email
-(`PL-2026-00123`), a phone number or a name — and land on that booking with everything
+(`PL-ACG5GK`), a phone number or a name — and land on that booking with everything
 the app knows about it: owner, pets, health/feeding, items, grooming, status history,
 signature and printed document.
 
@@ -36,14 +36,16 @@ signature and printed document.
 
 ## Matching rules
 
-Input is trimmed and upper-cased.
+Codes are random since 2026-12-06 (`PL-ACG5GK`, Plan 06 #7 second take), so there is no
+"number" to search by any more. Input is trimmed; case and spaces/dashes don't matter.
 
 | Input | Match |
 |---|---|
-| `PL-2026-00123`, `pl 2026 123` | normalise to `PL-YYYY-NNNNN` → `booking_code =` (index) |
-| `2026-00123`, `00123`, `123` | number part → codes ending in that number (`booking_code LIKE '%-00123'`) |
-| 7+ digits | `users.phone` contains it |
-| anything else (≥ 2 chars) | owner name `LIKE %q%` or pet name `LIKE %q%` |
+| `PL-ACG5GK`, `pl acg5gk`, `PL ACG5GK` | code only → `booking_code =` (index). Jumps straight to the booking if it exists. |
+| `ACG5GK`, `acg5gk` (6 code characters, no prefix) | code **or** name/phone (a 6-letter name like "Andrea" is a valid code shape). Jumps only if it mixes letters and digits. |
+| 4+ digits | `users.phone` contains them (the last 4 are enough) |
+| 1–3 digits | nothing |
+| anything else | owner name / email `LIKE %q%` or pet name `LIKE %q%` |
 
 Group results by `booking_code`; cap at 50 bookings, paginate beyond.
 
@@ -75,8 +77,9 @@ Group results by `booking_code`; cap at 50 bookings, paginate beyond.
    time. An exact code is found whatever its age.
 2. **Detail page:** read-only plus the existing status actions (drop-in, checkout, cancel,
    re-print, view PDF). Editing is Part 2 below — **inside that page**, not the wizard.
-3. **Clients** keep finding their visit **by phone only** for now. Looking up by code is
-   Part 3 below — planned, with the risk of someone opening another client's check-in.
+3. **Clients** keep finding their visit **by phone only** for now. Looking up by code
+   (code + phone, Avianca-style) is planned in `10-client-check-in-lookup.md`, which also
+   records the risk of today's phone-only lookup.
 4. **Who:** `PET_STAFF` and `SUPER_ADMIN` (`pet.staff.only`). Search box on the dashboard.
 
 ## Execution notes — Part 1 built 2026-12-05
@@ -95,6 +98,9 @@ Group results by `booking_code`; cap at 50 bookings, paginate beyond.
 - `x-check-in-summary` now shows the booking code instead of the row id ("Check-in: PL-…").
 - Tests: `CheckInSearchTest` (15). Suite 199/0. Checked in the browser as the local seeded
   staff user: dashboard box, results for an owner name, detail page.
+- 2026-12-06: codes became random (`PL-ACG5GK`); search rewritten — no number search,
+  code prefix optional, phone from 4 digits, a bare 6-letter term searches code **and**
+  names. `CheckInSearchTest` now 19 tests.
 - Deviation: no pagination beyond the 50-booking cap per window — "Show more" by months
   covers the stated need; add paging if a window ever exceeds 50.
 
@@ -123,37 +129,9 @@ it must not open the check-in wizard (`/edit-check-in/{id}`).
   client/guest → redirect `/`; duplicate phone/email → 422 with the message on the page;
   feeding/items replace, not duplicate; edit of a signed booking is audited.
 
-## Part 3 (planned) — Clients find their check-in by code
+## Part 3 — moved
 
-**Risk the user raised:** someone types a code that isn't theirs and sees another client's
-details. Codes are **sequential** (`PL-2026-00123`), so guessing a neighbour's code is
-trivial — **the code alone must never be enough**.
-
-**Model: Avianca's "Manage your booking"** — the reservation code **plus the passenger's
-last name** opens the booking. The code is what you were given; the second field is what
-you already know and a stranger with only the code doesn't.
-
-- **Form on `/check-in`:** "Check-in code" + "Phone number" (our equivalent of the last
-  name — every booking has one, it's unique per owner, and clients already use it here).
-  Alternative: owner's last name, exactly like Avianca — weaker (shared surnames) but
-  friendlier if clients don't want to type the phone. Decide one.
-- **Match rule:** both must match the same booking (`booking_code` = normalised code AND
-  `users.phone` = the phone, digits only). On success the client lands on the existing
-  `/view-check-in` page for that booking only.
-- **No enumeration:** one generic error for every failure ("We couldn't find a check-in with
-  those details") — never "code exists but phone is wrong".
-- **Rate limit:** `throttle` per IP and per code (e.g. 5 attempts / 10 min), lockout message
-  is the same generic text.
-- **Scope of what is shown:** the same as `/view-check-in` today; no staff-only data
-  (documents, signatures). Consider masking the phone/email on that page when it was
-  reached by code.
-- **Tests first:** right code + right phone → the booking; right code + wrong phone, wrong
-  code + right phone, unknown code → the same generic error and status; 6th attempt →
-  throttled; a closed (checked-out) booking → decide: show read-only, or "this visit is
-  closed".
-
-Open decisions for Part 3: phone vs last name as the second field; whether closed visits
-are viewable; whether to mask contact details.
+Client lookup by code now lives in `ai/plans/active/10-client-check-in-lookup.md`.
 
 ## Out of scope
 

@@ -410,23 +410,27 @@ Rules that keep this from breaking:
 
 ## 6e. The booking code (`check_ins.booking_code`, Plan 06 #7)
 
-The human-readable, searchable id of a **booking**, e.g. `PL-2026-00031`. There is no
+The human-readable, searchable id of a **booking**, e.g. `PL-ACG5GK`. There is no
 booking table — a booking is the owner's open rows — so every pet row of a visit stores
 the same code.
 
-1. **Format: `CheckIn::codeFor($anchorId, $date)`** → `PL-{year}-{first row id, 5 digits}`.
-   Don't format codes anywhere else.
-2. **Assigned by `CheckIn::booted()` on `created`**: an open row joins the owner's open
-   booking's code, otherwise it builds its own. Nothing else needs to set it.
+1. **Random, like an airline booking reference**: `PL-` + 6 characters from
+   `CheckIn::CODE_ALPHABET` (no 0/O, 1/I/L). Make one only with `CheckIn::newBookingCode()`
+   (retries on collision); validate with `CheckIn::CODE_PATTERN` (routes, `return_to`).
+   It used to be sequential (`PL-2026-00031`) — guessable — and was regenerated on
+   2026-12-06. Don't reintroduce anything derived from ids or dates.
+2. **Assigned by `CheckIn::booted()` on `creating`**: an open row joins the owner's open
+   booking's code, otherwise it gets a new one. Nothing else needs to set it.
 3. **`Event::fake()` with no arguments disables that hook** (it fakes Eloquent events too).
    Tests that need codes fake only the app events:
    `Event::fake([CheckInCompleted::class, PetDroppedIn::class, PetDroppedOut::class])`.
 4. **Shown on** `/view-check-in`, the staff dashboard, the drop-in confirmation, the PDF
    (`bookingCode` in the transformer output), the confirmation and drop-in emails.
    **Not** the drop-out email (Plan 06 #6 removed ids from checkout on purpose).
-5. **Staff search** by code / phone / name is built (`CheckInSearch`, Plan 09 Part 1).
-   **Clients cannot look a booking up by code yet** — codes are sequential, so the code
-   alone must never open a booking; Plan 09 Part 3 pairs it with the phone (Avianca-style).
+5. **Staff search** by code (prefix optional) / phone (4+ digits) / name is built
+   (`CheckInSearch`, Plan 09). **Clients still open their visit by phone alone** — which
+   anyone knowing the phone can do; Plan 10 replaces it with code + phone (Avianca-style).
+   A code alone must never open a booking either: codes travel in emails and printouts.
 
 ## 6d. Printing: the document is UPLOADED, never linked
 

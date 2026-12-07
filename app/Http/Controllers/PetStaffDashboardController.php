@@ -82,7 +82,7 @@ class PetStaffDashboardController extends Controller
     {
         $code = (string) $request->input('return_to', '');
 
-        return preg_match('/^PL-\d{4}-\d{5,}$/', $code)
+        return preg_match('/^'.\App\Models\CheckIn::CODE_PATTERN.'$/', $code)
             ? redirect()->route('petstaff.check-ins.show', $code)
             : redirect()->route('petstaff.dashboard');
     }

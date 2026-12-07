@@ -22,6 +22,7 @@ use Tests\TestCase;
 
 /**
  * Plan 09 — staff search over bookings (by booking code, phone or name).
+ * Codes are random (`PL-ACG5GK`), so there is no "number" to search by.
  *
  * Results are bookings (every pet row sharing a booking_code), newest first,
  * limited to the last 6 months with a "Show more" step of 6 months. The detail
@@ -138,34 +139,63 @@ class CheckInSearchTest extends TestCase
     /** @test */
     public function an_exact_code_goes_straight_to_the_booking(): void
     {
-        $booking = $this->visit($this->owner('Ana Ruiz', '3001112233'), ['Rex', 'Luna']);
+        CheckIn::$randomCodeUsing = fn () => 'K7M2QX';
+        try {
+            $booking = $this->visit($this->owner('Ana Ruiz', '3001112233'), ['Rex', 'Luna']);
+        } finally {
+            CheckIn::$randomCodeUsing = null;
+        }
 
         $this->search($booking->booking_code)
             ->assertRedirect(route('petstaff.check-ins.show', $booking->booking_code));
 
-        // Typed loosely: lower case, spaces, no zero padding.
-        [, $year, $number] = explode('-', $booking->booking_code);
-        $this->search('pl '.$year.' '.(int) $number)
-            ->assertRedirect(route('petstaff.check-ins.show', $booking->booking_code));
+        // Typed loosely: lower case, a space instead of the dash, or no prefix at all.
+        $random = substr($booking->booking_code, 3);
+        foreach (['pl '.strtolower($random), strtolower($random), ' '.$random.' '] as $typed) {
+            $this->search($typed)->assertRedirect(route('petstaff.check-ins.show', $booking->booking_code));
+        }
     }
 
     /** @test */
-    public function the_number_alone_phone_owner_name_and_pet_name_all_find_the_booking(): void
+    public function phone_last_digits_owner_name_and_pet_name_all_find_the_booking(): void
     {
         $booking = $this->visit($this->owner('Ana Ruiz', '3001112233'), ['Rex']);
         $this->visit($this->owner('Bruno Diaz', '3009998877'), ['Max']);
-        $number = (string) (int) explode('-', $booking->booking_code)[2];
 
-        foreach ([$number, '3001112233', '1112233', 'ana ruiz', 'Rex'] as $q) {
-            $response = $this->search($q);
-            // A unique code match redirects; everything else lists.
-            if ($response->isRedirect()) {
-                $response->assertRedirect(route('petstaff.check-ins.show', $booking->booking_code));
-
-                continue;
-            }
-            $response->assertOk()->assertSee($booking->booking_code)->assertDontSee('Bruno Diaz');
+        foreach (['3001112233', '1112233', '2233', 'ana ruiz', 'Rex'] as $q) {
+            $this->search($q)->assertOk()->assertSee($booking->booking_code)->assertDontSee('Bruno Diaz');
         }
+    }
+
+    /** @test */
+    public function a_six_letter_name_is_still_searched_as_a_name(): void
+    {
+        // "ANDREA" only uses code characters, so it is also a valid code shape.
+        $booking = $this->visit($this->owner('Andrea Gomez', '3001112233'), ['Rex']);
+
+        $this->search('Andrea')->assertOk()->assertSee($booking->booking_code)->assertSee('Andrea Gomez');
+    }
+
+    /** @test */
+    public function an_all_letter_code_typed_without_prefix_is_listed_not_jumped_to(): void
+    {
+        CheckIn::$randomCodeUsing = fn () => 'KMNPQR';
+        try {
+            $booking = $this->visit($this->owner('Ana Ruiz', '3001112233'), ['Rex']);
+        } finally {
+            CheckIn::$randomCodeUsing = null;
+        }
+
+        $this->search('kmnpqr')->assertOk()->assertSee($booking->booking_code);
+        $this->search('PL-KMNPQR')->assertRedirect(route('petstaff.check-ins.show', $booking->booking_code));
+    }
+
+    /** @test */
+    public function one_to_three_bare_digits_match_nothing(): void
+    {
+        $this->visit($this->owner('Ana Ruiz', '3001112233'), ['Rex']);
+
+        $this->search('33')->assertOk()->assertSee('No check-ins found');
     }
 
     /** @test */
@@ -207,7 +237,7 @@ class CheckInSearchTest extends TestCase
     public function an_unknown_query_says_so(): void
     {
         $this->search('Nobody Here')->assertOk()->assertSee('No check-ins found');
-        $this->search('PL-2026-99999')->assertOk()->assertSee('No check-ins found');
+        $this->search('PL-ZZZZZZ')->assertOk()->assertSee('No check-ins found');
     }
 
     // ---------------------------------------------------------------------
@@ -269,8 +299,9 @@ class CheckInSearchTest extends TestCase
     /** @test */
     public function an_unknown_code_is_a_404(): void
     {
-        $this->actingAs($this->staff())->get('/petstaff/check-ins/PL-2026-99999')->assertNotFound();
+        $this->actingAs($this->staff())->get('/petstaff/check-ins/PL-ZZZZZZ')->assertNotFound();
         $this->actingAs($this->staff())->get('/petstaff/check-ins/not-a-code')->assertNotFound();
+        $this->actingAs($this->staff())->get('/petstaff/check-ins/PL-2026-00031')->assertNotFound();
     }
 
     /** @test */
