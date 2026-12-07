@@ -36,44 +36,68 @@ class CheckIn extends Model
     public const CLOSED_STATUSES = ['CHECKED_OUT', 'CANCELLED'];
 
     /**
-     * Plan 06 #7 — the booking's human-readable code, e.g. PL-2026-00123.
+     * Plan 06 #7 — the booking's code, e.g. PL-ACG5GK.
      *
-     * Derived from the booking's FIRST row: its year and its id. Ids never
-     * repeat, so neither do codes, and no counter table is needed. Numbers
-     * skip (they are row ids), which is fine for a lookup code.
+     * `PL-` + 6 random characters, like an airline booking reference: it can't
+     * be guessed or walked (a sequential code, PL-2026-00031, leaked volume and
+     * let anyone step to a neighbour's booking). The alphabet drops look-alikes
+     * (0/O, 1/I/L) so it can be read out over the phone: 31^6 ≈ 887 million codes.
      */
-    public static function codeFor(int $anchorId, \DateTimeInterface $date): string
+    public const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+    public const CODE_LENGTH = 6;
+
+    /** The whole code, for route constraints and validation (no delimiters). */
+    public const CODE_PATTERN = 'PL-[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}';
+
+    /** Test seam: a callable returning the 6 random characters. */
+    public static $randomCodeUsing = null;
+
+    /** A code no booking has yet. */
+    public static function newBookingCode(): string
     {
-        return sprintf('PL-%s-%05d', $date->format('Y'), $anchorId);
+        do {
+            $random = static::$randomCodeUsing
+                ? (static::$randomCodeUsing)()
+                : static::randomCodeCharacters();
+            $code = 'PL-'.$random;
+        } while (static::where('booking_code', $code)->exists());
+
+        return $code;
+    }
+
+    private static function randomCodeCharacters(): string
+    {
+        $characters = '';
+        $last = strlen(self::CODE_ALPHABET) - 1;
+        for ($i = 0; $i < self::CODE_LENGTH; $i++) {
+            $characters .= self::CODE_ALPHABET[random_int(0, $last)];
+        }
+
+        return $characters;
     }
 
     /**
-     * Every new row gets a code. A pet joining the owner's still-open booking
-     * (the second pet of a submission, or one added while editing) takes that
-     * booking's code; otherwise the row starts a booking and the code is built
-     * from its own id — so it can only be set after the insert.
+     * Every new row gets a code before it is inserted. A pet joining the
+     * owner's still-open booking (the second pet of a submission, or one added
+     * while editing) takes that booking's code; otherwise it starts a booking.
      */
     protected static function booted(): void
     {
-        static::created(function (CheckIn $checkIn) {
+        static::creating(function (CheckIn $checkIn) {
             if ($checkIn->booking_code) {
                 return;
             }
 
+            $closedStatusIds = Status::whereIn('name', self::CLOSED_STATUSES)->pluck('id')->all();
             $joinsOpenBooking = $checkIn->check_out === null
-                && ! in_array($checkIn->status?->name, self::CLOSED_STATUSES, true);
-            // Don't leave a lazily-loaded status cached on an instance callers keep using.
-            $checkIn->unsetRelation('status');
+                && ! in_array((int) $checkIn->status_id, array_map('intval', $closedStatusIds), true);
 
-            $code = $joinsOpenBooking
-                ? static::openBookingOf($checkIn->user_id)
-                    ->whereKeyNot($checkIn->id)
-                    ->whereNotNull('booking_code')
-                    ->value('booking_code')
+            $code = $joinsOpenBooking && $checkIn->user_id
+                ? static::openBookingOf($checkIn->user_id)->whereNotNull('booking_code')->value('booking_code')
                 : null;
 
-            $checkIn->booking_code = $code ?? static::codeFor($checkIn->id, $checkIn->check_in ?? now());
-            $checkIn->saveQuietly();
+            $checkIn->booking_code = $code ?? static::newBookingCode();
         });
     }
 

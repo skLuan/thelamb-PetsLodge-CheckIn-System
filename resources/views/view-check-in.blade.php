@@ -1,7 +1,7 @@
 <x-app-layout>
-    <x-slot name="scripts">
-        @vite(['resources/js/cookies-and-form/form-processor.js'])
-    </x-slot>
+    {{-- No form-processor.js here: this page is rendered from the database and uses
+         none of the wizard. Loading it threw in initializeFeedingMedicationPopup()
+         (no popup on this page) and created an empty localStorage draft on every visit. --}}
     <x-slot name="header">
         <div class="flex flex-row gap-6 items-center">
             <a href="/" class="flex flex-row items-center gap-4">

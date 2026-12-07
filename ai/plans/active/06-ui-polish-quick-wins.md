@@ -67,7 +67,27 @@ every screen/email; `ViewCheckInBookingTest` updated for the new header. Suite 1
 
 Found, not fixed (pre-existing): `/view-check-in` with a booking logs
 `TypeError … reading 'querySelector'` from `PopupManager.initializeFeedingMedicationPopup()`
-— the page loads `form-processor.js` but has no feeding popup. One-line guard.
+— the page loads `form-processor.js` but has no feeding popup. *(Fixed 2026-12-06, below.)*
+
+### Second take — 2026-12-06: random codes (`feature/06-random-booking-code`)
+
+The user asked for Avianca-style codes (`ACG5GK`) so codes can't be guessed or walked:
+`PL-2026-00031` leaked volume and let anyone step to a neighbour's booking.
+
+- Format **`PL-` + 6 characters** from `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (no 0/O, 1/I/L):
+  31⁶ ≈ 887 M codes. `CheckIn::CODE_ALPHABET` / `CODE_LENGTH` / `CODE_PATTERN`;
+  `CheckIn::newBookingCode()` retries on a collision; `$randomCodeUsing` is the test seam.
+  `codeFor()` is gone.
+- Assigned in a **`creating`** hook now (no longer depends on the row id): no second save.
+- Migration `2026_12_06_120000_regenerate_booking_codes_as_random` clears every
+  `PL-YYYY-NNNNN` code and re-runs the backfill, which hands out random codes per booking.
+  Done while production had no real bookings (user's call); `down()` is a no-op.
+- Staff search adapted (see Plan 09). Client lookup stays phone-only; code + phone is
+  Plan 10.
+- `/view-check-in` no longer loads `form-processor.js` (it used none of the wizard; it threw
+  and created an empty draft per visit) and `initializeFeedingMedicationPopup()` returns
+  when the popup is absent. Console clean in the browser.
+- Tests: `BookingCodeTest` 17, `CheckInSearchTest` 19; suite 205/0; QA scripts 17/17 and 16/16.
 
 ## Rules
 

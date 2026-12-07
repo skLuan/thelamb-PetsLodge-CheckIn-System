@@ -57,7 +57,7 @@ Route::middleware(['auth', 'pet.staff.only'])->group(function () {
     // Plan 09: search bookings by code / phone / name, and the read-only booking page.
     Route::get('/petstaff/check-ins', [CheckInSearchController::class, 'index'])->name('petstaff.check-ins.index');
     Route::get('/petstaff/check-ins/{code}', [CheckInSearchController::class, 'show'])
-        ->where('code', 'PL-\d{4}-\d{5,}')
+        ->where('code', App\Models\CheckIn::CODE_PATTERN)
         ->name('petstaff.check-ins.show');
 
     // Terms & Conditions editor (entered from the petstaff dashboard)

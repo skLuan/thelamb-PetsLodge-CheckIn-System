@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\DB;
  *   the booking's first row are one booking — the window the confirmation email
  *   already uses to coalesce a multi-pet submission.
  *
- * The code is always derived from the booking's first (lowest-id) row; a row
+ * Each booking gets a fresh random code (`CheckIn::newBookingCode()`); a row
  * that already has a code is never changed, and an open booking that already
  * has one (rows created after the deploy) shares it with its uncoded rows.
  */
@@ -85,9 +85,8 @@ class BookingCodeBackfill
             return 0;
         }
 
-        $anchor = $group->first();
         $code = $group->whereNotNull('booking_code')->first()?->booking_code
-            ?? CheckIn::codeFor($anchor->id, Carbon::parse($anchor->check_in ?? $anchor->created_at));
+            ?? CheckIn::newBookingCode();
 
         return DB::table('check_ins')->whereIn('id', $uncoded->pluck('id'))->update(['booking_code' => $code]);
     }

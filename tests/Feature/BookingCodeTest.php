@@ -31,16 +31,17 @@ use Tests\TestCase;
 /**
  * Plan 06 #7 — a traceable check-in code.
  *
- * One code per BOOKING (every pet of the visit shares it), shaped
- * `PL-{year}-{first row id, 5 digits}`, e.g. PL-2026-00123. A pet added to a
- * still-open booking joins its code; a new visit gets a new one. Stored in
- * `check_ins.booking_code` so staff can later search by it.
+ * One code per BOOKING (every pet of the visit shares it): `PL-` + 6 random
+ * characters without look-alikes (no 0/O, 1/I/L), e.g. PL-ACG5GK — like an
+ * airline booking reference, so codes cannot be guessed or walked. A pet added
+ * to a still-open booking joins its code; a new visit gets a new one. Stored in
+ * `check_ins.booking_code` so staff can search by it.
  */
 class BookingCodeTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const CODE_PATTERN = '/^PL-\d{4}-\d{5,}$/';
+    private const CODE_PATTERN = '/^PL-[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/';
 
     protected function setUp(): void
     {
@@ -150,13 +151,41 @@ class BookingCodeTest extends TestCase
     // ---------------------------------------------------------------------
 
     /** @test */
-    public function a_new_check_in_gets_a_code_built_from_its_year_and_id(): void
+    public function a_new_check_in_gets_a_random_code(): void
     {
         $id = $this->submitPet($this->owner(), 'Rex');
 
-        $checkIn = CheckIn::findOrFail($id);
-        $this->assertMatchesRegularExpression(self::CODE_PATTERN, $checkIn->booking_code);
-        $this->assertSame(sprintf('PL-%s-%05d', $checkIn->check_in->format('Y'), $id), $checkIn->booking_code);
+        $code = CheckIn::findOrFail($id)->booking_code;
+        $this->assertMatchesRegularExpression(self::CODE_PATTERN, $code);
+        // Not derived from the row id or the date any more.
+        $this->assertStringNotContainsString((string) $id, substr($code, 3));
+    }
+
+    /** @test */
+    public function the_generator_never_hands_out_a_code_that_is_already_taken(): void
+    {
+        $taken = $this->checkInFor($this->owner(), 'Rex')->fresh()->booking_code;
+        $draws = [substr($taken, 3), 'K7M2QX'];
+
+        CheckIn::$randomCodeUsing = function () use (&$draws) {
+            return array_shift($draws);
+        };
+
+        try {
+            $fresh = $this->checkInFor($this->owner('5550002000'), 'Luna')->fresh()->booking_code;
+        } finally {
+            CheckIn::$randomCodeUsing = null;
+        }
+
+        $this->assertSame('PL-K7M2QX', $fresh, 'a collision is retried, not reused');
+    }
+
+    /** @test */
+    public function codes_use_only_unambiguous_characters(): void
+    {
+        foreach (range(1, 300) as $i) {
+            $this->assertMatchesRegularExpression(self::CODE_PATTERN, CheckIn::newBookingCode());
+        }
     }
 
     /** @test */
@@ -252,14 +281,31 @@ class BookingCodeTest extends TestCase
         $updated = app(BookingCodeBackfill::class)->run();
 
         $this->assertSame(7, $updated);
-        $this->assertSame(sprintf('PL-2026-%05d', $pastA1->id), $this->codeOf($pastA1->id));
+        foreach ([$pastA1, $pastA2, $pastB, $openA, $openB, $openC, $stranger] as $row) {
+            $this->assertMatchesRegularExpression(self::CODE_PATTERN, $this->codeOf($row->id));
+        }
         $this->assertSame($this->codeOf($pastA1->id), $this->codeOf($pastA2->id), 'same submission → same booking');
-        $this->assertSame(sprintf('PL-2026-%05d', $pastB->id), $this->codeOf($pastB->id), 'a later visit is its own booking');
-        $this->assertSame(sprintf('PL-2026-%05d', $openA->id), $this->codeOf($openA->id));
+        $this->assertNotSame($this->codeOf($pastA1->id), $this->codeOf($pastB->id), 'a later visit is its own booking');
         $this->assertSame($this->codeOf($openA->id), $this->codeOf($openC->id), 'every open row is the current booking');
-        $this->assertSame(sprintf('PL-2026-%05d', $stranger->id), $this->codeOf($stranger->id));
+        $this->assertNotSame($this->codeOf($openA->id), $this->codeOf($stranger->id));
         // DROPPED_IN sets check_out (pre-existing quirk), so it is history to the backfill.
-        $this->assertMatchesRegularExpression(self::CODE_PATTERN, $this->codeOf($openB->id));
+        $this->assertNotSame($this->codeOf($openA->id), $this->codeOf($openB->id));
+    }
+
+    /** @test */
+    public function the_regenerate_migration_replaces_old_sequential_codes(): void
+    {
+        $owner = $this->owner();
+        $a = $this->legacyRow($owner, 'Rex', 'CHECKED_IN', '2026-12-01 08:00:00');
+        $b = $this->legacyRow($owner, 'Luna', 'CHECKED_IN', '2026-12-01 08:01:00');
+        DB::table('check_ins')->whereIn('id', [$a->id, $b->id])->update(['booking_code' => 'PL-2026-00031']);
+
+        $migration = require database_path('migrations/2026_12_06_120000_regenerate_booking_codes_as_random.php');
+        $migration->up();
+
+        $this->assertMatchesRegularExpression(self::CODE_PATTERN, $this->codeOf($a->id));
+        $this->assertSame($this->codeOf($a->id), $this->codeOf($b->id), 'the booking is kept together');
+        $this->assertSame(0, DB::table('check_ins')->where('booking_code', 'like', 'PL-____-%')->count());
     }
 
     /** @test */

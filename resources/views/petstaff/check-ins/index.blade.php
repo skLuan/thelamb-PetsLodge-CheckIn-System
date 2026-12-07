@@ -9,7 +9,7 @@
             class="mb-6 flex flex-col sm:flex-row gap-2">
             <label for="check-in-search" class="sr-only">Search check-ins</label>
             <input id="check-in-search" type="search" name="q" value="{{ $q }}" autocomplete="off" autofocus
-                placeholder="Search by check-in code (PL-2026-00123), phone or name"
+                placeholder="Search by check-in code (PL-ACG5GK), phone or name"
                 class="flex-1 rounded border-gray-300 focus:border-green focus:ring-green">
             <button type="submit" class="px-6 py-2 bg-green text-white rounded hover:bg-green-dark transition">
                 Search

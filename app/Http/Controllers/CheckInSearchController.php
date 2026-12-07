@@ -17,8 +17,8 @@ class CheckInSearchController extends Controller
     {
         $q = trim((string) $request->query('q', ''));
 
-        // A fully typed code that exists goes straight to its booking, whatever its age.
-        if (($code = $search->exactCode($q)) && CheckIn::where('booking_code', $code)->exists()) {
+        // A code that can only be a code, and exists, goes straight to its booking, whatever its age.
+        if (($code = $search->unambiguousCode($q)) && CheckIn::where('booking_code', $code)->exists()) {
             return redirect()->route('petstaff.check-ins.show', $code);
         }
 
