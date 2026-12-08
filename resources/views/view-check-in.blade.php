@@ -111,14 +111,14 @@
                                 </p>
                             </div>
                             <div class="flex flex-col gap-2">
+                                @if ($checkIns->contains(fn ($c) => ! $c->canBeDeletedBy(auth()->user())))
+                                {{-- Signed check-ins are legal evidence; the server enforces this too. --}}
+                                <span class="text-sm text-gray-500 max-w-[10rem] text-center">🔒 Signed — only pet staff can delete</span>
+                                @else
                                 <button type="button" onclick="editCheckIn({{ $booking->id }})"
                                     class="edit-button bg-yellow-second hover:bg-yellow text-white px-4 py-2 rounded-lg font-medium transition-colors duration-200">
                                     Edit
                                 </button>
-                                @if ($checkIns->contains(fn ($c) => ! $c->canBeDeletedBy(auth()->user())))
-                                    {{-- Signed check-ins are legal evidence; the server enforces this too. --}}
-                                    <span class="text-sm text-gray-500 max-w-[10rem] text-center">🔒 Signed — only pet staff can delete</span>
-                                @else
                                 <button type="button" onclick="deleteCheckIn('{{ route('delete-booking', $booking->id) }}', 'Delete this check-in for {{ addslashes($checkIns->map(fn ($c) => $c->pet->name ?? 'this pet')->implode(', ')) }}? This action cannot be undone.')"
                                     class="bg-red-500 hover:bg-red-700 text-white px-4 py-2 rounded-lg font-medium transition-colors duration-200 text-sm">
                                     Delete
@@ -128,11 +128,7 @@
                         </div>
                     </div>
 
-                    @foreach ($checkIns as $checkIn)
-                        <x-view-check-in.pet-section :checkIn="$checkIn" :removable="$checkIns->count() > 1" />
-                    @endforeach
-
-                    <!-- Inventory Items (booking-level) -->
+                    <!-- Inventory Items (booking-level), above the pets -->
                     @if ($bookingItems->count() > 0)
                         <div class="p-4">
                             <h4 class="font-semibold text-green-dark mb-2">🎒 Items to Store</h4>
@@ -146,6 +142,10 @@
                             </div>
                         </div>
                     @endif
+
+                    @foreach ($checkIns as $checkIn)
+                        <x-view-check-in.pet-section :checkIn="$checkIn" :removable="$checkIns->count() > 1" />
+                    @endforeach
                 </div>
             @else
                 <div class="text-center py-12">

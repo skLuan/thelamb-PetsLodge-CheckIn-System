@@ -425,7 +425,7 @@ class CheckInSummaryUpdater {
         const services = [];
 
         Object.entries(checkinData.grooming).forEach(([key, value]) => {
-            if (value && key !== 'no' && key !== 'appointmentDay') {
+            if (value && !['no', 'appointmentDay', 'pets', 'petsChosen'].includes(key)) {
                 hasServices = true;
                 services.push(key.charAt(0).toUpperCase() + key.slice(1));
             }

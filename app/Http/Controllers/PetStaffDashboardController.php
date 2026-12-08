@@ -29,10 +29,30 @@ class PetStaffDashboardController extends Controller
             ->orderBy('check_in', 'desc')
             ->get();
 
+        // Plan 11: one card per booking in each column. A booking with pets in
+        // both states appears in both, each card listing only that column's pets.
+        $checkedInBookings = $this->groupByBooking($checkedInPets);
+        $droppedInBookings = $this->groupByBooking($droppedInPets);
+
+        // Dropped-In cards warn about the same booking's pets still CHECKED_IN.
+        $pendingCounts = $checkedInBookings->map->count();
+
         return view('petstaff.dashboard', [
             'checkedInPets' => $checkedInPets,
             'droppedInPets' => $droppedInPets,
+            'checkedInBookings' => $checkedInBookings,
+            'droppedInBookings' => $droppedInBookings,
+            'pendingCounts' => $pendingCounts,
         ]);
+    }
+
+    /**
+     * Rows keyed by booking code (order kept: newest booking first). A legacy
+     * row without a code is a booking of its own.
+     */
+    private function groupByBooking(\Illuminate\Support\Collection $rows): \Illuminate\Support\Collection
+    {
+        return $rows->groupBy(fn (CheckIn $c) => $c->booking_code ?: 'check-in-'.$c->id);
     }
 
     /**

@@ -48,10 +48,16 @@ class FormUpdater {
     static updateOwnerInfoForm(userInfo) {
         if (!userInfo) return;
 
-        const fields = ['phone', 'name', 'email', 'address', 'city', 'zip'];
+        const fields = ['phone', 'name', 'email', 'address', 'city', 'state', 'zip'];
         fields.forEach(field => {
             const element = document.getElementById(field) || document.querySelector(`[name="${field}"]`);
             if (element && userInfo[field]) {
+                // State is a <select>: a legacy value outside the list is added as an
+                // option instead of being silently dropped.
+                if (element.tagName === 'SELECT'
+                    && !Array.from(element.options).some((o) => o.value === userInfo[field])) {
+                    element.add(new Option(userInfo[field], userInfo[field]));
+                }
                 element.value = userInfo[field];
             }
         });

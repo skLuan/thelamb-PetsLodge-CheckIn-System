@@ -10,6 +10,8 @@
 import { BASE, connect, checker } from './cdp.mjs';
 
 const PHONE = '5550008888';
+// FORM_CONFIG.DRAFT_SCHEMA_VERSION (resources/js/cookies-and-form/config.js). Plan 11 bumped it to 2.
+const SCHEMA = 2;
 const { evaluate, load, consoleErrors, consoleWarnings, close } = await connect();
 const { check, failed } = checker();
 
@@ -40,7 +42,7 @@ await seedDraft({ user: owner(PHONE), pets: { broken: true } });
 await load(wizard());
 check('corrupt draft quarantined with a reason', (await backup()) !== null && /pets is not an array/.test(await evaluate(`JSON.parse(localStorage.getItem('pl_checkin_data_backup')).data.reason`)), true);
 check('corrupt draft: original kept in the backup', (await backup())?.data?.pets, { broken: true });
-check('corrupt draft: a clean draft replaces it', { pets: (await draft())?.pets, schemaVersion: (await draft())?.schemaVersion }, { pets: [], schemaVersion: 1 });
+check('corrupt draft: a clean draft replaces it', { pets: (await draft())?.pets, schemaVersion: (await draft())?.schemaVersion }, { pets: [], schemaVersion: SCHEMA });
 await addPet('AfterCorrupt');
 check('corrupt draft: wizard still works', await petNames(), ['AfterCorrupt']);
 
@@ -48,14 +50,14 @@ check('corrupt draft: wizard still works', await petNames(), ['AfterCorrupt']);
 await seedDraft({ user: owner(PHONE), pets: [{ info: { petName: 'Legacy', petType: 'dog' }, health: {}, feeding: [], medication: [] }], inventory: [], grooming: {} });
 await load(wizard());
 check('legacy draft kept', await petNames(), ['Legacy']);
-check('legacy draft stamped schemaVersion 1', (await draft())?.schemaVersion, 1);
+check('legacy draft stamped the current schemaVersion', (await draft())?.schemaVersion, SCHEMA);
 check('legacy draft not quarantined', await backup(), null);
 
 // 3. A draft from a NEWER build (e.g. after a rollback) is not half-loaded.
 await seedDraft({ schemaVersion: 99, user: owner(PHONE), pets: [] });
 await load(wizard());
 check('newer-schema draft quarantined', /newer/.test((await backup())?.reason || ''), true);
-check('newer-schema draft replaced', (await draft())?.schemaVersion, 1);
+check('newer-schema draft replaced', (await draft())?.schemaVersion, SCHEMA);
 
 // 4. Fresh browser straight onto step 2: the draft has no phone yet and must survive.
 await evaluate('localStorage.clear()');
@@ -64,15 +66,15 @@ await addPet('Solo');
 check('fresh browser on step 2: Add Pet is saved', await petNames(), ['Solo']);
 
 // 5. A draft that belongs to another client is replaced by a fresh, writable one.
-await seedDraft({ schemaVersion: 1, user: owner('5551112222'), pets: [{ info: { petName: 'OtherClientsPet', petType: 'cat' }, health: {}, feeding: [], medication: [] }] });
+await seedDraft({ schemaVersion: SCHEMA, user: owner('5551112222'), pets: [{ info: { petName: 'OtherClientsPet', petType: 'cat' }, health: {}, feeding: [], medication: [] }] });
 await load(wizard());
 check("another client's draft discarded", await petNames(), []);
-check('a fresh draft exists afterwards', (await draft())?.schemaVersion, 1);
+check('a fresh draft exists afterwards', (await draft())?.schemaVersion, SCHEMA);
 await addPet('Mine');
 check('fresh draft is writable', await petNames(), ['Mine']);
 
 // 6. Shared front-desk tablet: the next client must not see the previous one's details.
-await seedDraft({ schemaVersion: 1, user: { info: { phone: '5551112222', name: 'Previous Client', email: 'previous@example.com' } }, pets: [] });
+await seedDraft({ schemaVersion: SCHEMA, user: { info: { phone: '5551112222', name: 'Previous Client', email: 'previous@example.com' } }, pets: [] });
 await load(wizard(1));
 check('step 1 does not show the previous client', await evaluate(`({ name: document.querySelector('[name=name]').value, email: document.querySelector('[name=email]').value })`), { name: '', email: '' });
 check('step 1 phone is not the previous client\'s', (await evaluate(`document.querySelector('[name=phone]').value`)) !== '5551112222', true);

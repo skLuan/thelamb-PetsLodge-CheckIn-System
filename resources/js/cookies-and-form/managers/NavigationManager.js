@@ -39,6 +39,62 @@ class NavigationManager {
         if (currentStep === FORM_CONFIG.STEPS.INVENTORY - 1) {
             this.updateInventoryStepNavigation(cookieData);
         }
+        if (currentStep === FORM_CONFIG.STEPS.PET_INFO - 1) {
+            this.updatePetStepNavigation(cookieData);
+        }
+        if (currentStep === FORM_CONFIG.STEPS.THANKS - 1) {
+            this.updateFinalSubmitState(cookieData);
+        }
+
+        // Grooming pet checkboxes follow the pet list (names, adds, removals).
+        const petsSignature = JSON.stringify((cookieData?.pets || []).map((p) => p?.info?.petName || ''));
+        if (petsSignature !== this._groomingPetsSignature) {
+            this._groomingPetsSignature = petsSignature;
+            PopupManager.renderGroomingPetSelector();
+        }
+    }
+
+    /**
+     * Step 2: Next is disabled until at least one pet has been added.
+     */
+    static updatePetStepNavigation(cookieData) {
+        const nextButton = document.querySelector("#nextStep");
+        if (!nextButton) return;
+        const hasPets = (cookieData?.pets || []).length > 0;
+        nextButton.disabled = !hasPets;
+        nextButton.classList.toggle('opacity-50', !hasPets);
+        nextButton.classList.toggle('cursor-not-allowed', !hasPets);
+        nextButton.title = hasPets ? '' : 'Add at least one pet first';
+    }
+
+    /**
+     * Step 6: submit needs grooming acknowledged, T&C accepted and the
+     * data-processing (privacy) policy accepted.
+     */
+    static updateFinalSubmitState(cookieData) {
+        const finalSubmitButton = document.querySelector("#finalSubmit");
+        if (!finalSubmitButton) return;
+        const ready = !!cookieData?.groomingAcknowledged
+            && !!cookieData?.termsAccepted
+            && !!cookieData?.privacyAccepted;
+        finalSubmitButton.disabled = !ready;
+        finalSubmitButton.classList.toggle('opacity-50', !ready);
+        finalSubmitButton.classList.toggle('cursor-not-allowed', !ready);
+    }
+
+    /**
+     * Shows the step-specific buttons that live on the shared tabbar row:
+     * "Add Pet" on step 2, the final Submit on step 6.
+     */
+    static syncTabbarExtras(currentStep) {
+        const addPetBtn = document.getElementById('addPetBtn');
+        if (addPetBtn) {
+            addPetBtn.classList.toggle('hidden', currentStep !== FORM_CONFIG.STEPS.PET_INFO - 1);
+        }
+        const finalSubmit = document.getElementById('finalSubmit');
+        if (finalSubmit) {
+            finalSubmit.classList.toggle('hidden', currentStep !== FORM_CONFIG.STEPS.THANKS - 1);
+        }
     }
 
     /**
@@ -156,6 +212,8 @@ class NavigationManager {
 
         if (!nextButton) return;
 
+        this.syncTabbarExtras(currentStep);
+
         // List steps are only rendered for the step that is current when data changes
         // (UIManager.updateUIFromCookieData). Render them on step entry too, otherwise
         // reloading on another step and navigating here shows them empty.
@@ -187,6 +245,9 @@ class NavigationManager {
         if (currentStep === FORM_CONFIG.STEPS.GROOMING - 1 || currentStep === FORM_CONFIG.STEPS.THANKS - 1) {
             PopupManager.updateGroomingSummary();
         }
+        if (currentStep === FORM_CONFIG.STEPS.GROOMING - 1) {
+            PopupManager.renderGroomingPetSelector();
+        }
 
         // Toggle thank you title and pet pills container
         if (currentStep === FORM_CONFIG.STEPS.THANKS - 1) { // Final step (0-based: 6)
@@ -209,18 +270,8 @@ class NavigationManager {
                 SummaryRenderer.updateCheckinSummary(cookieData);
             }
 
-            // Update submit button state based on grooming acknowledgment AND terms acceptance
-            const groomingAcknowledged = cookieData?.groomingAcknowledged;
-            const termsAccepted = cookieData?.termsAccepted;
-            const finalSubmitButton = document.querySelector("#finalSubmit");
-            if (finalSubmitButton) {
-                finalSubmitButton.disabled = !groomingAcknowledged || !termsAccepted;
-                if (finalSubmitButton.disabled) {
-                    finalSubmitButton.classList.add('opacity-50', 'cursor-not-allowed');
-                } else {
-                    finalSubmitButton.classList.remove('opacity-50', 'cursor-not-allowed');
-                }
-            }
+            // Submit needs grooming acknowledged + T&C + privacy policy accepted.
+            this.updateFinalSubmitState(cookieData);
         } else {
             // Show next button for other steps
             nextButton.style.display = '';
@@ -307,6 +358,11 @@ class NavigationManager {
                 nextButton.innerHTML = 'Next <iconify-icon class="text-3xl" icon="fluent:next-frame-20-filled"></iconify-icon>';
                 nextButton.disabled = false;
                 nextButton.classList.remove('opacity-50', 'cursor-not-allowed');
+                nextButton.title = '';
+
+                if (currentStep === FORM_CONFIG.STEPS.PET_INFO - 1) {
+                    this.updatePetStepNavigation(FormDataManager.getCheckinData());
+                }
             }
         }
     }

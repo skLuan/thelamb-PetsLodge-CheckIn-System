@@ -101,7 +101,7 @@ class EditCheckInSubmissionTest extends TestCase
 
         $this->postJson('/api/checkin/step5/extra-info', [
             'checkin_id' => $checkInId,
-            'extra_data' => ['inventory' => $inventory, 'grooming' => $grooming],
+            'extra_data' => ['inventory' => $inventory, 'grooming' => $grooming, 'privacyAccepted' => true],
         ])->assertOk();
 
         return $checkInId;

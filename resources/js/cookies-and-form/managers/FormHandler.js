@@ -168,6 +168,10 @@ class FormHandler {
             } else if (input.tagName === "SELECT") {
                 // Always set select value — the default empty option counts as "unfilled"
                 if (data[key] != null && data[key] !== '') {
+                    // Keep a legacy value that is not in the list (e.g. free-text State).
+                    if (!Array.from(input.options).some((o) => o.value === String(data[key]))) {
+                        input.add(new Option(data[key], data[key]));
+                    }
                     input.value = data[key];
                 }
             } else {

@@ -191,7 +191,8 @@ dead `/api/checkin/submit` endpoint it targeted was removed).
 | `app/Http/Controllers/CheckInFormController.php` | Renders form pages (new / pre-filled / view / **edit** / delete check-in). |
 | `app/Http/Controllers/CheckInController.php`     | Check-in web controller. |
 | `app/Http/Controllers/DropInController.php`      | Drop-in flow (staff-only). |
-| `app/Http/Controllers/PetStaffDashboardController.php` | Staff dashboard: checkout, cancel, reprint. Actions honour `return_to` = a booking code (back to its detail page). |
+| `app/Http/Controllers/PetStaffDashboardController.php` | Staff dashboard: checkout, cancel, reprint. Actions honour `return_to` = a booking code (back to its detail page). `index()` groups each column **by booking code** (`checkedInBookings` / `droppedInBookings`) plus `pendingCounts` (CHECKED_IN rows per code → the "N pets … not dropped in yet" warning on Dropped-In cards). A mixed booking shows in both columns. |
+| `app/Http/Controllers/PrivacyPolicyController.php` | Data-processing policy (Plan 11): editor `/petstaff/privacy` (reuses `petstaff/terms-edit`), public `/privacy` (`privacy.blade.php`) and `GET /api/privacy/active`. Extends the T&C controller for its sanitizer. |
 | `app/Http/Controllers/CheckInSearchController.php` | Staff search over bookings (`/petstaff/check-ins?q=`) and the read-only booking page (`/petstaff/check-ins/{code}`). |
 | `app/Http/Controllers/TermsAndConditionsController.php` | T&C editor for pet staff (`/petstaff/terms`) + public `GET /api/terms/active`. |
 | `app/Http/Controllers/SignatureController.php` | Stores client signatures (`POST /signatures`) and streams them back (`GET /signatures/{signature}`). |
@@ -206,7 +207,8 @@ dead `/api/checkin/submit` endpoint it targeted was removed).
 | `app/Services/PdfService.php` | Renders the check-in summary to PDF on the **private** disk; returns a relative path + `pdfBytes()`. |
 | `app/Services/PrintNodeService.php` | Uploads PDF bytes to PrintNode (`contentType: pdf_base64`). Never sends a URL. |
 | `app/Services/FakePrintNodeService.php` | Local stand-in for PrintNode (`PRINTNODE_FAKE=true`). Logs the job instead of printing; bound in `AppServiceProvider::bindPrinter()`. |
-| `app/Models/` | Eloquent models: `CheckIn`, `Pet`, `EmergencyContact`, `Food`, `Medicine`, `Item`, `ExtraService`, `KindOfPet`, `Gender`, `Castrated`, `MomentOfDay`, `Status`, `TermsAndConditions`, `Signature`, `User`. |
+| `app/Models/` | Eloquent models: `CheckIn`, `Pet`, `EmergencyContact`, `Food`, `Medicine`, `Item`, `ExtraService`, `KindOfPet`, `Gender`, `Castrated`, `MomentOfDay`, `Status`, `TermsAndConditions`, `PrivacyPolicy`, `Signature`, `User`. |
+| `config/us_states.php` | The owner-form State select (50 states + DC, full names, default `Florida`). |
 | `app/Providers/AppServiceProvider.php` | View composer for `$activeTerms`, plus `bindPrinter()` (real vs fake PrintNode). |
 | `app/Providers/EventServiceProvider.php` | Maps the check-in/drop-in/drop-out events to their queued mail listeners. |
 | `app/Http/Middleware/AdminOnly.php`, `PetStaffOnly.php` | Role gates (`admin.only`, `pet.staff.only`). |
@@ -230,7 +232,14 @@ The heart of the app. **`cookies-and-form/` is where most feature work happens.*
 | `components/SignaturePad.js` | Signature capture (`window.SignatureCapture`). Wraps `signature_pad`; handles devicePixelRatio + POSTs the PNG. |
 | `config/checkInConfig.js` | Check-in front-end config. |
 | `Pill.js`, `Utils.js`, `app.js`, `bootstrap.js` | UI widgets, utilities, entry points. |
-| `tabbar.js` | Wizard step navigation. **Discovers its steps from the DOM** (`.step[id^='step']`) instead of hard-coding a count, and guards every `getElementById`. Both exist because the hard-coded `1..7` loop crashed when the wizard dropped to 6 steps. Don't reintroduce a literal step count. |
+| `tabbar.js` | Wizard step navigation. **Discovers its steps from the DOM** (`.step[id^='step']`) instead of hard-coding a count, and guards every `getElementById`. Both exist because the hard-coded `1..7` loop crashed when the wizard dropped to 6 steps. Don't reintroduce a literal step count. Scrolls to the top on every step change (instant under `prefers-reduced-motion`). |
+
+**The tabbar row (`components/tabbar.blade.php`) also carries step-specific buttons**
+(Plan 11): `#addPetBtn` (step 2, `form="petInfoForm"` so it still submits that form) and
+`#finalSubmit` (step 6, `flex-1`). `NavigationManager.syncTabbarExtras()` shows each only
+on its step. Step 2's Next is disabled while there are no pets (`updatePetStepNavigation`);
+step 6's Submit needs grooming acknowledged + `termsAccepted` + `privacyAccepted`
+(`updateFinalSubmitState`).
 
 **`managers/`** (each handles one slice of the form):
 `EditingModeManager` (edit vs. create + original snapshot), `CoreDataManager`,
@@ -260,7 +269,8 @@ step 3 also changes), `HealthFormManager`, `InventoryManager` /
 | `components/progress/` | Progress bar / circle. |
 | `components/tabbar.blade.php`, `CheckInSummary.blade.php` | Tab bar, summary. |
 | `petstaff/dashboard.blade.php`, `Drop-in*.blade.php` | Staff dashboard, drop-in pages. |
-| `petstaff/terms-edit.blade.php` | T&C editor (HTML textarea + Alpine live preview). |
+| `petstaff/terms-edit.blade.php` | T&C editor (HTML textarea + Alpine live preview). Shared with the data-policy editor via `heading` / `defaultTitle` / `updateRoute`. |
+| `privacy.blade.php` | Public data-processing policy page (`/privacy`), linked from step 6. |
 | `components/signature-pad.blade.php` | The signature canvas + Clear button, embedded in `Drop-in-confirmation.blade.php`. |
 | `emails/layouts/base.blade.php` | Shared branded email shell (inline CSS + tables — email clients ignore external CSS). |
 | `emails/check-in-confirmation.blade.php`, `drop-in.blade.php`, `drop-out.blade.php` | The three client emails. |
@@ -274,11 +284,11 @@ step 3 also changes), `HealthFormManager`, `InventoryManager` /
   `/delete-check-in/{id}` (one pet), `/delete-booking/{id}`, `POST /check-in/booking/prune`
   (after an edit; web so it can see a staff session), `/drop-in`, `/petstaff/dashboard`,
   `/petstaff/check-ins` (search) + `/petstaff/check-ins/{code}` (booking detail),
-  `/petstaff/terms`, `/signatures` (store/show), `/petstaff/check-in/{id}/document`,
+  `/petstaff/terms`, `/petstaff/privacy`, public `/privacy`, `/signatures` (store/show), `/petstaff/check-in/{id}/document`,
   `/health`, admin monitoring.
 - `routes/api.php` — form API: `/api/checkin/autosave` (a no-op stub),
   per-step `/api/checkin/step1..step5/...`, `/api/update-session-checkin`, `/api/check-user`,
-  `/api/terms/active`.
+  `/api/terms/active`, `/api/privacy/active`.
 
 > Staff URLs (`/petstaff/*`), route names (`petstaff.*`) and views (`petstaff/`) all use
 > the same hyphen-free spelling (unified 2026-11-27). Still prefer `route()`.
@@ -431,6 +441,31 @@ the same code.
    (`CheckInSearch`, Plan 09). **Clients still open their visit by phone alone** — which
    anyone knowing the phone can do; Plan 10 replaces it with code + phone (Avianca-style).
    A code alone must never open a booking either: codes travel in emails and printouts.
+
+## 6f. Data-processing consent (`check_ins.privacy_policy_id`, Plan 11)
+
+The client must tick "I authorize the processing of my personal data" on step 6. It is
+the first consent the **server** enforces (T&C acceptance is still client-side only).
+
+1. **Versioned like the T&C**: `privacy_policies` is append-only; `PrivacyPolicy::publishNewVersion()`
+   inserts N+1 and retires the old row. Never edit or delete a published row.
+2. **Version 1 is inserted by the create migration**, not only by `PrivacyPolicySeeder`:
+   production runs `migrate` but never `db:seed`, and step 5 refuses to save without an
+   active policy to pin.
+3. **Step 5 (`submitExtraInfo`) requires `extra_data.privacyAccepted === true`** (strictly;
+   a truthy string is a 422) and writes the active policy id on the row. Step 5 runs once
+   per pet, so every row of the booking is pinned.
+4. The draft field is `privacyAccepted` (`DRAFT_SCHEMA_VERSION` → **2**). Set it only via
+   `FormDataManager.setPrivacyAccepted()`.
+
+## 6g. Grooming pets selector (step 5)
+
+`PopupManager.renderGroomingPetSelector()` fills `#groomingPetSelector` from the draft's
+pets, re-rendered on step entry and whenever the pet list changes. `grooming.pets` holds
+**indexes**; until the client ticks/unticks a pet (`grooming.petsChosen = true`) every pet
+is selected. `PetManager.removePetFromCheckin()` re-indexes `grooming.pets`.
+`pets` / `petsChosen` are selector state: `SubmissionManager` strips them before step 5,
+and every "list the services" loop (PHP and JS) must skip them.
 
 ## 6d. Printing: the document is UPLOADED, never linked
 

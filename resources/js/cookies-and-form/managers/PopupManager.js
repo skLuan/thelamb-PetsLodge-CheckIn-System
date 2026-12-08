@@ -27,9 +27,20 @@ class PopupManager {
         const feedingApplyTo = popup.querySelector("#feedingApplyTo");
         const feedingApplyToContainer = popup.querySelector("#feedingApplyToContainer");
 
+        // Inline validation message under the time-of-day buttons (no alert()).
+        const feedingError = popup.querySelector("#feedingPopupError");
+        const showFeedingError = (message) => {
+            if (!feedingError) return;
+            feedingError.textContent = message || "";
+            feedingError.classList.toggle("hidden", !message);
+        };
+        const clearFeedingError = () => showFeedingError(null);
+        popup.querySelector('[name="feeding_med_details"]')?.addEventListener("input", clearFeedingError);
+
         // Handle day_time checkbox changes for visual feedback
         dayTimeCheckboxes.forEach(checkbox => {
             checkbox.addEventListener('change', function() {
+                if (this.checked) clearFeedingError();
                 const label = this.closest('label');
                 const div = label.querySelector('.btn-day-time');
                 if (this.checked) {
@@ -45,6 +56,7 @@ class PopupManager {
         // Handle type radio button changes for visual feedback
         typeRadios.forEach(radio => {
             radio.addEventListener('change', function() {
+                clearFeedingError();
                 const label = this.closest('label');
                 const div = label.querySelector('div');
                 typeRadios.forEach(r => {
@@ -174,9 +186,16 @@ class PopupManager {
             // Validate required fields - day_time is now an array
             if (!data.day_time || !Array.isArray(data.day_time) || data.day_time.length === 0 || !data.type || !data.feeding_med_details?.trim()) {
                 console.warn("Validation failed:", { day_time: data.day_time, type: data.type, details: data.feeding_med_details });
-                alert("Please select at least one time of day and fill in all required fields");
+                showFeedingError(
+                    !data.day_time || data.day_time.length === 0
+                        ? "Select at least one time of day."
+                        : !data.type
+                            ? "Choose Food or Medication."
+                            : "Enter the feeding/medication details."
+                );
                 return;
             }
+            showFeedingError(null);
 
             console.log("Saving feeding/medication data for times:", data.day_time);
 
@@ -453,6 +472,57 @@ class PopupManager {
     }
 
     /**
+     * Renders one checkbox per pet into #groomingPetSelector and keeps
+     * grooming.pets (pet INDEXES, read by SubmissionManager) in sync.
+     * Called on step entry and whenever the pets change (re-render on demand:
+     * UIManager only paints the step in ?step=, AGENTS §6 rule 2).
+     */
+    static renderGroomingPetSelector() {
+        const container = document.getElementById('groomingPetSelector');
+        if (!container) return;
+
+        const pets = FormDataManager.getAllPetsFromCheckin();
+        const checkinData = FormDataManager.getCheckinData() || {};
+        // Until the client ticks/unticks a pet (`grooming.petsChosen`), every pet
+        // takes the service — the old behaviour when no selector existed — and pets
+        // added later join automatically. Persisted so the submission matches the screen.
+        const chosen = checkinData.grooming?.petsChosen === true;
+        const selected = chosen && Array.isArray(checkinData.grooming?.pets)
+            ? checkinData.grooming.pets.filter((i) => Number.isInteger(i) && i < pets.length)
+            : pets.map((_, i) => i);
+        if (JSON.stringify(checkinData.grooming?.pets) !== JSON.stringify(selected)) {
+            FormDataManager.updateCheckinData({ grooming: { pets: selected } });
+        }
+
+        container.innerHTML = '';
+        if (pets.length === 0) {
+            container.innerHTML = '<p class="text-sm text-gray-500">Add a pet first.</p>';
+            return;
+        }
+
+        pets.forEach((pet, index) => {
+            const label = document.createElement('label');
+            label.className = 'flex items-center gap-2 cursor-pointer';
+            const input = document.createElement('input');
+            input.type = 'checkbox';
+            input.className = 'grooming-pet-checkbox h-4 w-4 border-gray-300 rounded';
+            input.value = String(index);
+            input.checked = selected.includes(index);
+            input.addEventListener('change', () => {
+                const picked = Array.from(container.querySelectorAll('.grooming-pet-checkbox'))
+                    .filter((cb) => cb.checked)
+                    .map((cb) => Number(cb.value));
+                FormDataManager.updateCheckinData({ grooming: { pets: picked, petsChosen: true } });
+            });
+            const span = document.createElement('span');
+            span.className = 'text-sm font-medium';
+            span.textContent = pet.petName || `Pet ${index + 1}`;
+            label.append(input, span);
+            container.appendChild(label);
+        });
+    }
+
+    /**
      * Updates the grooming summary in the receipt section
      */
     static updateGroomingSummary() {
@@ -468,7 +538,7 @@ class PopupManager {
 
         // Build summary of selected grooming options
         const selectedServices = Object.entries(checkinData.grooming)
-            .filter(([key, value]) => value && key !== 'no' && key !== 'appointmentDay')
+            .filter(([key, value]) => value && !['no', 'appointmentDay', 'pets', 'petsChosen'].includes(key))
             .map(([key]) => key.charAt(0).toUpperCase() + key.slice(1));
 
         if (selectedServices.length > 0) {

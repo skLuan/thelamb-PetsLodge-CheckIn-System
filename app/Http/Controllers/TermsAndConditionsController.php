@@ -79,7 +79,7 @@ class TermsAndConditionsController extends Controller
      * script/style blocks are dropped whole (content included), disallowed tags are
      * stripped, and event handlers / javascript: URLs are removed from what remains.
      */
-    private function sanitize(string $html): string
+    protected function sanitize(string $html): string
     {
         // Drop executable blocks together with their contents — strip_tags alone would
         // leave the inner JavaScript behind as plain text.

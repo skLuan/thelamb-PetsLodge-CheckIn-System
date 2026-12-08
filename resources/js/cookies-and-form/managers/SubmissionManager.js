@@ -32,6 +32,12 @@ class SubmissionManager {
                 return;
             }
 
+            // Consent gate (the button is disabled too; step 5 enforces it on the server).
+            if (!checkinData.termsAccepted || !checkinData.privacyAccepted) {
+                alert("Please accept the Terms and Conditions and authorize the processing of your personal data.");
+                return;
+            }
+
             // Show loading state
             const submitButton = document.querySelector("#finalSubmit") || document.querySelector("#nextStep");
             if (submitButton) {
@@ -105,9 +111,13 @@ class SubmissionManager {
                     ? selectedGroomingPets.includes(i)
                     : true; // backward-compat: no pets array → apply to all
 
+                // `pets` / `petsChosen` are selector state, not services.
+                const { pets: _groomingPets, petsChosen: _petsChosen, ...groomingServices } = grooming;
                 const extraResult = await this.submitExtraInfo(lastCheckinId, {
                     inventory: checkinData.inventory || [],
-                    grooming: petTakesGrooming ? grooming : {}
+                    grooming: petTakesGrooming ? groomingServices : {},
+                    // Required by step 5; the server pins the active policy version on this row.
+                    privacyAccepted: checkinData.privacyAccepted === true
                 });
                 if (!extraResult.success) {
                     throw new Error(`Step 5 failed for ${petName}: ${extraResult.message}`);

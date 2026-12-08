@@ -4,6 +4,7 @@ use App\Http\Controllers\CheckInSearchController;
 use App\Http\Controllers\DropInController;
 use App\Http\Controllers\HealthCheckController;
 use App\Http\Controllers\PetStaffDashboardController;
+use App\Http\Controllers\PrivacyPolicyController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SignatureController;
 use App\Http\Controllers\TermsAndConditionsController;
@@ -64,6 +65,10 @@ Route::middleware(['auth', 'pet.staff.only'])->group(function () {
     Route::get('/petstaff/terms', [TermsAndConditionsController::class, 'edit'])->name('petstaff.terms.edit');
     Route::put('/petstaff/terms', [TermsAndConditionsController::class, 'update'])->name('petstaff.terms.update');
 
+    // Data-processing policy editor (Plan 11), same versioning as the T&C.
+    Route::get('/petstaff/privacy', [PrivacyPolicyController::class, 'edit'])->name('petstaff.privacy.edit');
+    Route::put('/petstaff/privacy', [PrivacyPolicyController::class, 'update'])->name('petstaff.privacy.update');
+
     // Signatures. Deliberately web routes, not api.php: the `api` middleware
     // group is stateless (Sanctum's stateful middleware is commented out in
     // Kernel.php), so `pet.staff.only` could never see the staff session there.
@@ -89,6 +94,9 @@ Route::delete('/delete-booking/{checkInId}', [App\Http\Controllers\CheckInFormCo
 // After an edited booking is re-submitted: delete the pets removed in the wizard.
 // web, not api: deleting a SIGNED pet needs to see the staff session.
 Route::post('/check-in/booking/prune', [App\Http\Controllers\CheckInApiController::class, 'pruneBooking'])->name('check-in.booking.prune');
+
+// Public data-processing policy, linked from the wizard's consent checkbox (Plan 11).
+Route::get('/privacy', [PrivacyPolicyController::class, 'page'])->name('privacy.show');
 
 // Health check routes
 Route::get('/health', [HealthCheckController::class, 'index'])->name('health.check');

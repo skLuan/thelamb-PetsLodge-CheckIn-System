@@ -21,8 +21,20 @@
     <x-ui.input label="City" name="city" placeholder="Your City"
         :value="$user?->city ?? old('city')" required />
 
-    <x-ui.input label="State" name="state" placeholder="Your State"
-        :value="$user?->state ?? old('state')" required />
+    @php
+        $states = config('us_states.list', []);
+        $currentState = $user?->state ?: old('state', config('us_states.default'));
+    @endphp
+    <x-ui.select label="State" name="state" required>
+        {{-- A legacy free-text value outside the list stays selectable, so editing an
+             old booking never loses it. --}}
+        @if ($currentState && ! in_array($currentState, $states, true))
+            <option value="{{ $currentState }}" selected>{{ $currentState }}</option>
+        @endif
+        @foreach ($states as $state)
+            <option value="{{ $state }}" @selected($state === $currentState)>{{ $state }}</option>
+        @endforeach
+    </x-ui.select>
 
     <x-ui.input label="Zip Code" name="zip" type="number" placeholder="Your Zip Code"
         :value="$user?->zip ?? old('zip')" required />

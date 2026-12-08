@@ -191,6 +191,9 @@ class CheckInTransformer
 
         if ($groomedPets !== []) {
             $data['grooming']['pets'] = $groomedPets;
+            // Plan 11: an explicit choice, so the step 5 pet selector keeps it
+            // instead of defaulting to "every pet".
+            $data['grooming']['petsChosen'] = true;
         }
 
         return $data;

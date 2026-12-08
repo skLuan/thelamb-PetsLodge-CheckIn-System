@@ -76,8 +76,28 @@ class SummaryRenderer {
 
         // Setup interactive elements
         this.setupTermsCheckbox(termsCheckbox, cookieData.termsAccepted);
+        this.setupPrivacyCheckbox(document.getElementById('finalPrivacyAccepted'), cookieData.privacyAccepted);
         this.setupReadTermsButton(readTermsBtn);
-        this.updateSubmitButtonState(finalSubmitBtn, cookieData.termsAccepted);
+        this.updateSubmitButtonState(
+            finalSubmitBtn,
+            !!cookieData.groomingAcknowledged && !!cookieData.termsAccepted && !!cookieData.privacyAccepted
+        );
+    }
+
+    /**
+     * Data-processing consent checkbox: mirrors `privacyAccepted` from the draft.
+     * Bound once (dataset guard) since this runs on every repaint.
+     */
+    static setupPrivacyCheckbox(checkbox, privacyAccepted = false) {
+        if (!checkbox) return;
+        checkbox.checked = !!privacyAccepted;
+        if (checkbox.dataset.bound === '1') return;
+        checkbox.dataset.bound = '1';
+        checkbox.addEventListener('change', function () {
+            import('../FormDataManager.js').then(({ FormDataManager }) => {
+                FormDataManager.setPrivacyAccepted(this.checked);
+            });
+        });
     }
 
     /**
@@ -390,13 +410,13 @@ class SummaryRenderer {
      * @static
      * @private
      * @param {HTMLElement} button - Submit button element
-     * @param {boolean} termsAccepted - Whether terms have been accepted
+     * @param {boolean} ready - grooming acknowledged + T&C + privacy accepted
      * @returns {void}
      */
-    static updateSubmitButtonState(button, termsAccepted) {
+    static updateSubmitButtonState(button, ready) {
         if (!button) return;
 
-        button.disabled = !termsAccepted;
+        button.disabled = !ready;
         if (button.disabled) {
             button.classList.add('opacity-50', 'cursor-not-allowed');
         } else {

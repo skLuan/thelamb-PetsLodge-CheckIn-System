@@ -9,7 +9,7 @@ class CheckIn extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['check_in', 'check_out', 'pet_id', 'user_id', 'status_id', 'document_path', 'confirmation_sent_at', 'booking_code'];
+    protected $fillable = ['check_in', 'check_out', 'pet_id', 'user_id', 'status_id', 'document_path', 'confirmation_sent_at', 'booking_code', 'privacy_policy_id'];
 
     protected $casts = [
         'check_in' => 'datetime',
@@ -139,6 +139,12 @@ class CheckIn extends Model
                 $query->where(fn ($open) => $open->open())->orWhere('id', $this->id);
             })
             ->orderBy('id');
+    }
+
+    /** The data-processing policy version the owner accepted for this row (Plan 11). */
+    public function privacyPolicy()
+    {
+        return $this->belongsTo(PrivacyPolicy::class);
     }
 
     /** Signing events for this row. Drop-in records one on every row of the booking. */

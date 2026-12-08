@@ -682,6 +682,14 @@ class FormDataManager {
     }
 
     /**
+     * Records the data-processing policy consent (`privacyAccepted`).
+     * @see ValidationManager.setPrivacyAccepted
+     */
+    static setPrivacyAccepted(accepted) {
+        return ValidationManager.setPrivacyAccepted(accepted);
+    }
+
+    /**
      * Adds a new pet to the check-in data
      *
      * Creates a new pet entry with the provided information and adds it to the

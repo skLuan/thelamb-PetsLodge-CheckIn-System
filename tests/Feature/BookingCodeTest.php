@@ -90,7 +90,7 @@ class BookingCodeTest extends TestCase
 
         $this->postJson('/api/checkin/step5/extra-info', [
             'checkin_id' => $checkInId,
-            'extra_data' => ['inventory' => [], 'grooming' => []],
+            'extra_data' => ['inventory' => [], 'grooming' => [], 'privacyAccepted' => true],
         ])->assertOk();
 
         return $checkInId;

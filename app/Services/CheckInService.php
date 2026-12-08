@@ -186,7 +186,7 @@ class CheckInService
         $services = [];
         foreach ($groomingData as $service => $enabled) {
             // Skip non-service keys like 'appointmentDay' and the per-pet selector 'pets'
-            if (in_array($service, ['appointmentDay', 'pets'], true) || !$enabled) {
+            if (in_array($service, ['appointmentDay', 'pets', 'petsChosen'], true) || !$enabled) {
                 continue;
             }
 

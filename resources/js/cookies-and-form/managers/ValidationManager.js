@@ -131,6 +131,26 @@ class ValidationManager {
         });
     }
 
+    /**
+     * Records the data-processing (privacy) policy consent. Step 5 on the
+     * server rejects a booking without it (422).
+     */
+    static setPrivacyAccepted(accepted) {
+        return FormDataManager.updateCheckinData({
+            privacyAccepted: !!accepted
+        });
+    }
+
+    /**
+     * Everything the final submit needs: grooming acknowledged, T&C and
+     * data policy accepted.
+     */
+    static isReadyToSubmit(checkinData = CoreDataManager.getCheckinData()) {
+        return !!checkinData?.groomingAcknowledged
+            && !!checkinData?.termsAccepted
+            && !!checkinData?.privacyAccepted;
+    }
+
     // Delegate to other managers
     static addPetToCheckin(petData) {
         return PetManager.addPetToCheckin(petData);

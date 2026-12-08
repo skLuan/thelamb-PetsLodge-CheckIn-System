@@ -23,15 +23,20 @@
                     Read Terms Again
                 </button>
             </div>
+            <div class="flex flex-col items-center justify-between mb-3">
+                {{-- Data-processing consent. Required: step 5 rejects the booking without it
+                     and records the policy version on every row (check_ins.privacy_policy_id). --}}
+                <label for="finalPrivacyAccepted" class="flex items-center cursor-pointer pl-0">
+                    <input type="checkbox" id="finalPrivacyAccepted"
+                        class="mr-3 mb-0 h-4 w-4 focus:ring-green border-gray-300 rounded">
+                    <span class="text-sm text-gray-700">I authorize the processing of my personal data</span>
+                </label>
+                <a href="{{ route('privacy.show') }}" target="_blank" rel="noopener"
+                    class="text-sm text-blue-600 hover:text-blue-800 underline">Read the Data Processing Policy</a>
+            </div>
             <p class="text-xs text-gray-500">By submitting this check-in, you agree to our terms and
                 conditions regarding pet care services.</p>
         </div>
-        <div class="flex justify-center">
-            <button type="button" id="finalSubmit"
-                class="px-3 flex text-center justify-center flex-row items-center w-full shadow-md py-2 font-bold rounded-full bg-yellow-second text-gray transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer">
-                Submit Check-in
-                <iconify-icon class="ml-2 text-xl" icon="fluent:checkmark-20-filled"></iconify-icon>
-            </button>
-        </div>
+        {{-- The Submit button (#finalSubmit) sits on the tabbar row next to Previous. --}}
     </div>
 </div>

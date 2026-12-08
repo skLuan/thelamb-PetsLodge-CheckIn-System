@@ -12,12 +12,22 @@ export class CheckInHandler {
     }
 
     init() {
-        document.addEventListener('DOMContentLoaded', () => {
-            const form = document.querySelector(this.formSelector);
-            if (form) {
-                form.addEventListener('submit', (e) => this.handleSubmit(e));
-            }
-        });
+        // Drop-in.blade.php creates the handler from an inline script that may run
+        // after DOMContentLoaded has already fired. Waiting for that event then never
+        // bound the listener, and the form did a native submit (a page reload).
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', () => this.bind());
+        } else {
+            this.bind();
+        }
+    }
+
+    bind() {
+        const form = document.querySelector(this.formSelector);
+        // Guard: never attach twice (one submit = one request).
+        if (!form || form.dataset.checkInHandlerBound === '1') return;
+        form.dataset.checkInHandlerBound = '1';
+        form.addEventListener('submit', (e) => this.handleSubmit(e));
     }
 
     handleSubmit(e) {

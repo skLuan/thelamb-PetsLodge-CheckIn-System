@@ -33,6 +33,7 @@ class DatabaseSeeder extends Seeder
             MedicineSeeder::class,
             ItemSeeder::class,
             TermsAndConditionsSeeder::class,
+            PrivacyPolicySeeder::class,
         ]);
     }
 }

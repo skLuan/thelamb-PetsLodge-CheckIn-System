@@ -130,6 +130,7 @@ class CheckInSubmissionTest extends TestCase
                 'extra_data' => [
                     'inventory' => $extra['inventory'] ?? [],
                     'grooming' => $extra['grooming'] ?? [],
+                    'privacyAccepted' => true,
                 ],
             ])->assertOk();
 

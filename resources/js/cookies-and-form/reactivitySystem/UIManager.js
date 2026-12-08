@@ -190,255 +190,87 @@ class UIManager {
      * - Shows/hides day sections based on data availability
      * - Creates editable input elements for schedule items
      */
-     static updateFeedingMedicationUI(pets) {
-         if (!Array.isArray(pets)) {
-             console.warn("[updateFeedingMedicationUI] pets is not an array");
-             return;
-         }
-
-         console.log("[updateFeedingMedicationUI] Starting with pets:", pets);
-
-         // "Same feeding for all" checked → grouped, collapsible-by-pet view.
-         const sameFeedingForAll = document.getElementById("sameFeedingForAll");
-         const applyToAll = sameFeedingForAll ? sameFeedingForAll.checked : false;
-         const groupedContainer = document.getElementById("feedingGroupedByPet");
-
-         if (applyToAll) {
-             document.querySelectorAll(".container-day").forEach(c => c.classList.add("hidden"));
-             if (groupedContainer) {
-                 groupedContainer.classList.remove("hidden");
-                 this.renderFeedingGroupedByPet(pets);
-             }
-             return;
-         }
-
-         if (groupedContainer) groupedContainer.classList.add("hidden");
-
-         // Track which time slots have items
-         const timeSlotsWithItems = new Set();
-
-         // Check all pets for feeding/medication items
-         pets.forEach((pet, idx) => {
-             if (pet?.feeding && Array.isArray(pet.feeding)) {
-                 console.log(`[updateFeedingMedicationUI] Pet ${idx} has ${pet.feeding.length} feeding items`);
-                 pet.feeding.forEach(item => {
-                     if (item.day_time) {
-                         timeSlotsWithItems.add(item.day_time);
-                     }
-                 });
-             }
-
-             if (pet?.medication && Array.isArray(pet.medication)) {
-                 console.log(`[updateFeedingMedicationUI] Pet ${idx} has ${pet.medication.length} medication items`);
-                 pet.medication.forEach(item => {
-                     if (item.day_time) {
-                         timeSlotsWithItems.add(item.day_time);
-                     }
-                 });
-             }
-         });
-
-         console.log("[updateFeedingMedicationUI] Time slots with items:", Array.from(timeSlotsWithItems));
-
-         // Show/hide container-day sections based on whether they have items
-         const timeSlots = ['morning', 'afternoon', 'night'];
-         timeSlots.forEach(timeSlot => {
-             const container = document.querySelector(`.container-day[data-time-slot="${timeSlot}"]`);
-             if (container) {
-                 if (timeSlotsWithItems.has(timeSlot)) {
-                     container.classList.remove('hidden');
-                     console.log(`[updateFeedingMedicationUI] Showing ${timeSlot} container`);
-                 } else {
-                     container.classList.add('hidden');
-                     console.log(`[updateFeedingMedicationUI] Hiding ${timeSlot} container`);
-                 }
-             } else {
-                 console.warn(`[updateFeedingMedicationUI] Container for ${timeSlot} not found`);
-             }
-         });
-
-         // Update the actual feeding/medication displays
-         console.log("[updateFeedingMedicationUI] Calling updateFeedingMedicationDisplays...");
-         this.updateFeedingMedicationDisplays(pets);
-     }
-
-    /**
-     * Renders feeding/medication grouped by pet (collapsible), then time of day,
-     * then category (food/medication). Used when "Same feeding for all" is checked.
-     */
-    static renderFeedingGroupedByPet(pets) {
-        const container = document.getElementById("feedingGroupedByPet");
-        if (!container) return;
-
-        container.innerHTML = "";
-
-        const timeSlots = ["morning", "afternoon", "night"];
-
-        pets.forEach((pet, petIndex) => {
-            const petName = pet?.info?.petName || `Pet ${petIndex + 1}`;
-
-            const details = document.createElement("details");
-            details.className = "feeding-pet-group mb-3 bg-white rounded-lg border border-green-30";
-            details.open = true;
-
-            const summary = document.createElement("summary");
-            summary.className = "cursor-pointer font-bold text-green-dark px-4 py-2";
-            summary.textContent = petName;
-            details.appendChild(summary);
-
-            const body = document.createElement("div");
-            body.className = "px-4 pb-3";
-
-            timeSlots.forEach(slot => {
-                const feedingList = document.createElement("div");
-                const medicationList = document.createElement("div");
-
-                (pet?.feeding || []).forEach((feed, itemIndex) => {
-                    if (feed.day_time === slot) {
-                        UtilitiesManager.createEditableItem(feedingList, feed, petIndex, "feeding", itemIndex, petName);
-                    }
-                });
-
-                (pet?.medication || []).forEach((med, itemIndex) => {
-                    if (med.day_time === slot) {
-                        UtilitiesManager.createEditableItem(medicationList, med, petIndex, "medication", itemIndex, petName);
-                    }
-                });
-
-                if (feedingList.children.length === 0 && medicationList.children.length === 0) {
-                    return;
-                }
-
-                const slotSection = document.createElement("div");
-                slotSection.className = "mb-3";
-
-                const slotHeader = document.createElement("div");
-                slotHeader.className = "font-semibold text-gray mb-1";
-                slotHeader.textContent = slot.charAt(0).toUpperCase() + slot.slice(1);
-                slotSection.appendChild(slotHeader);
-
-                if (feedingList.children.length > 0) {
-                    const foodTitle = document.createElement("div");
-                    foodTitle.className = "text-sm font-medium text-gray";
-                    foodTitle.textContent = "Food";
-                    slotSection.appendChild(foodTitle);
-                    slotSection.appendChild(feedingList);
-                }
-
-                if (medicationList.children.length > 0) {
-                    const medTitle = document.createElement("div");
-                    medTitle.className = "text-sm font-medium text-gray";
-                    medTitle.textContent = "Medication";
-                    slotSection.appendChild(medTitle);
-                    slotSection.appendChild(medicationList);
-                }
-
-                body.appendChild(slotSection);
-            });
-
-            details.appendChild(body);
-            container.appendChild(details);
-        });
+    static updateFeedingMedicationUI(pets) {
+        if (!Array.isArray(pets)) {
+            console.warn("[updateFeedingMedicationUI] pets is not an array");
+            return;
+        }
+        // The three-column table is always grouped by pet, so "Same feeding for
+        // all" no longer switches views — it only changes the popup's targets.
+        this.updateFeedingMedicationDisplays(pets);
     }
 
     /**
-     * Update the actual feeding and medication display elements
+     * Kept for callers of the old grouped view: the table already groups by pet.
+     */
+    static renderFeedingGroupedByPet(pets) {
+        this.updateFeedingMedicationDisplays(pets);
+    }
+
+    /**
+     * Fills the Morning | Afternoon | Night columns (#{slot}-pets). Inside each
+     * column: one block per pet that has something at that time — the pet name,
+     * then its Food lines, then its Medication lines, each editable/deletable.
      *
      * @static
      * @private
      * @param {Array} pets - Array of pet objects
      * @returns {void}
      */
-     static updateFeedingMedicationDisplays(pets) {
-         console.log("[updateFeedingMedicationDisplays] Starting...");
-         
-         // Clear all existing displays
-         const timeSlots = ['morning', 'afternoon', 'night'];
-         timeSlots.forEach(timeSlot => {
-             const foodContainer = document.querySelector(`#${timeSlot}-food-list`);
-             const medContainer = document.querySelector(`#${timeSlot}-med-list`);
+    static updateFeedingMedicationDisplays(pets) {
+        if (!Array.isArray(pets)) return;
 
-             if (foodContainer) {
-                 foodContainer.innerHTML = '';
-                 console.log(`[updateFeedingMedicationDisplays] Cleared ${timeSlot}-food-list`);
-             } else {
-                 console.warn(`[updateFeedingMedicationDisplays] ${timeSlot}-food-list container not found`);
-             }
-             if (medContainer) {
-                 medContainer.innerHTML = '';
-                 console.log(`[updateFeedingMedicationDisplays] Cleared ${timeSlot}-med-list`);
-             } else {
-                 console.warn(`[updateFeedingMedicationDisplays] ${timeSlot}-med-list container not found`);
-             }
-         });
+        const timeSlots = ['morning', 'afternoon', 'night'];
+        const lists = [['feeding', 'Food', 'ic:outline-cookie'], ['medication', 'Medication', 'ph:pill-bold']];
 
-         // Populate displays with current data
-         if (!Array.isArray(pets)) {
-             console.warn("[updateFeedingMedicationDisplays] pets is not an array");
-             return;
-         }
+        timeSlots.forEach((slot) => {
+            const column = document.getElementById(`${slot}-pets`);
+            if (!column) return;
+            column.innerHTML = '';
 
-         console.log("[updateFeedingMedicationDisplays] Processing", pets.length, "pets");
+            pets.forEach((pet, petIndex) => {
+                const petName = pet?.info?.petName || pet?.petName || `Pet ${petIndex + 1}`;
+                const block = document.createElement('div');
+                block.className = 'feeding-pet-items pt-2 pb-1 border-b border-green-30 last:border-b-0';
+                block.dataset.petGroup = petIndex;
 
-         // Items are grouped under a pet-name label inside each list:
-         // Morning > Food > <petName> > items
-         const lists = [['feeding', 'food'], ['medication', 'med']];
+                const label = document.createElement('div');
+                label.className = 'flex items-center text-sm font-bold text-green-dark';
+                label.innerHTML = '<iconify-icon icon="mdi:paw" class="mr-1"></iconify-icon>';
+                label.appendChild(document.createTextNode(petName));
 
-         pets.forEach((pet, petIndex) => {
-             const petName = pet?.info?.petName || `Pet ${petIndex + 1}`;
+                let count = 0;
+                const sections = [];
+                lists.forEach(([type, title, icon]) => {
+                    const items = Array.isArray(pet?.[type]) ? pet[type] : [];
+                    const list = document.createElement('div');
+                    list.className = `feeding-${type}-list`;
+                    items.forEach((item, itemIndex) => {
+                        if (item?.day_time !== slot) return;
+                        UtilitiesManager.createEditableItem(list, item, petIndex, type, itemIndex, petName);
+                    });
+                    if (list.children.length === 0) return;
+                    count += list.children.length;
 
-             lists.forEach(([type, listKey]) => {
-                 const items = Array.isArray(pet?.[type]) ? pet[type] : [];
+                    const heading = document.createElement('div');
+                    heading.className = 'flex items-center text-xs font-semibold text-gray mt-1';
+                    heading.innerHTML = `<iconify-icon icon="${icon}" class="text-base mr-1"></iconify-icon>`;
+                    heading.appendChild(document.createTextNode(title));
+                    sections.push(heading, list);
+                });
 
-                 items.forEach((item, itemIndex) => {
-                     if (!item.day_time) return;
+                if (count === 0) return;
+                block.append(label, ...sections);
+                column.appendChild(block);
+            });
 
-                     const container = document.querySelector(`#${item.day_time}-${listKey}-list`);
-                     if (!container) {
-                         console.warn(`[updateFeedingMedicationDisplays] Container #${item.day_time}-${listKey}-list not found`);
-                         return;
-                     }
-
-                     UtilitiesManager.createEditableItem(
-                         this.getPetGroup(container, petIndex, petName),
-                         item,
-                         petIndex,
-                         type,
-                         itemIndex,
-                         petName
-                     );
-                 });
-             });
-         });
-     }
-
-    /**
-     * Returns the per-pet wrapper inside a food/medication list, creating it
-     * (with the pet name label) the first time it is needed.
-     *
-     * @static
-     * @private
-     * @param {HTMLElement} container - The time-slot list (e.g. #morning-food-list)
-     * @param {number} petIndex - Index of the pet
-     * @param {string} petName - Name shown in the label
-     * @returns {HTMLElement}
-     */
-    static getPetGroup(container, petIndex, petName) {
-        let group = container.querySelector(`:scope > [data-pet-group="${petIndex}"]`);
-        if (group) return group;
-
-        group = document.createElement('div');
-        group.className = 'feeding-pet-items pt-2';
-        group.dataset.petGroup = petIndex;
-
-        const label = document.createElement('div');
-        label.className = 'flex items-center text-sm font-semibold text-green-dark pl-1';
-        label.innerHTML = '<iconify-icon icon="mdi:paw" class="mr-1"></iconify-icon>';
-        label.appendChild(document.createTextNode(petName));
-
-        group.appendChild(label);
-        container.appendChild(group);
-        return group;
+            if (column.children.length === 0) {
+                const empty = document.createElement('p');
+                empty.className = 'feeding-slot-empty text-sm text-gray-500';
+                empty.textContent = 'Nothing yet.';
+                column.appendChild(empty);
+            }
+        });
     }
 
     /**

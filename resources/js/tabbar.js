@@ -80,7 +80,14 @@ function deactivateAllSteps() {
     });
 }
 
-function showStep(step) {
+// Back to the top after every step change, so a long step never opens
+// mid-page. Instant for users who asked for reduced motion.
+function scrollToTop() {
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+}
+
+function showStep(step, { scroll = true } = {}) {
     deactivateAllSteps();
     stepElements.forEach((element, index) => {
         const i = index + 1;
@@ -107,6 +114,8 @@ function showStep(step) {
             }
         }, 0);
     });
+
+    if (scroll) scrollToTop();
 }
 
 if (progressBar) {
@@ -180,5 +189,5 @@ if (stepCount > 0) {
         urlStep && !isNaN(Number(urlStep)) ? Number(urlStep) : 1;
     // Clamp: a hand-edited ?step=99 would otherwise leave every step inactive.
     const initialStep = Math.min(Math.max(requestedStep, 1), stepCount);
-    showStep(initialStep); // Start with the step from URL or default to 1
+    showStep(initialStep, { scroll: false }); // Start with the step from URL or default to 1
 }

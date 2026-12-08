@@ -28,6 +28,8 @@
                 </div>
             </label>
         </div>
+        {{-- Inline validation message (PopupManager); replaces the old alert(). --}}
+        <p id="feedingPopupError" role="alert" class="hidden -mt-2 mb-4 text-sm font-medium text-red-700"></p>
         <div class="flex justify-around pb-4 border-b border-l-gray-light mb-4">
             <label for="type_food" class="inline cursor-pointer">
                 <input type="radio" name="type" id="type_food" value="food" class="hidden">

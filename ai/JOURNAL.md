@@ -10,6 +10,45 @@
 
 ---
 
+## Session 2026-12-07 — Plan 11: wizard UX, data-processing policy, dashboard by booking
+
+**Branch:** `feature/11-wizard-ux-privacy` off `develop`. Plan: `ai/plans/active/11-wizard-ux-privacy-and-fixes.md`.
+
+- **Drop-in reload (bug):** `CheckInHandler` waited for `DOMContentLoaded`, which had
+  already fired when the inline script built it → native submit. Now binds immediately
+  when the DOM is ready, guarded by `data-check-in-handler-bound`.
+- **Grooming pets (bug):** `#groomingPetSelector` was never filled. `PopupManager.renderGroomingPetSelector()`
+  renders one checkbox per pet, on step entry and on pet-list changes. Added
+  `grooming.petsChosen` so "all pets" stays the default until the client picks (also set
+  by `transformBookingForWizard` on edit). `removePetFromCheckin` re-indexes `grooming.pets`.
+  Selector keys are stripped before step 5 and skipped by every service loop.
+- **UX:** scroll-to-top on step change; State is a select (`config/us_states.php`,
+  default Florida, legacy values kept as an extra option in Blade *and* both JS fillers);
+  Add Pet and Submit moved onto the tabbar row (`syncTabbarExtras`); Next disabled on
+  step 2 with no pets; step 3 is a Morning | Afternoon | Night grid grouped by pet (the
+  old flat/grouped toggle is gone — "Same feeding for all" now only changes targets);
+  inline `role=alert` error replaces the feeding `alert()`.
+- **`/view-check-in`:** Items to Store above the pets. A pre-existing uncommitted change
+  in that file (Edit hidden on signed bookings) was the user's and was kept.
+- **Dashboard:** grouped by booking code, mixed bookings in both columns, pending warning.
+- **Privacy policy:** `privacy_policies` + `check_ins.privacy_policy_id`, editor, public
+  page + JSON, step 6 checkbox, step 5 422 without consent. AGENTS §6f.
+- `DRAFT_SCHEMA_VERSION` 1 → 2: `draft-storage.mjs` now uses a `SCHEMA` constant.
+  **Open tablet drafts get quarantined on deploy — deploy when no check-in is in progress.**
+- Suite **216/0** (+11: `PrivacyPolicyTest`, `DashboardByBookingTest`). QA: new
+  `scripts/qa/wizard-ux.mjs` 30/30, `pet-selection.mjs` 17/17, `draft-storage.mjs` 16/16,
+  consoles clean. Drop-in checked by hand with a throwaway staff user (deleted afterwards).
+- Pint: touched files clean; `CheckInService.php` still non-compliant from HEAD (only a
+  one-word edit made, not reformatted).
+
+### Left for a human
+
+- Review the v1 policy text (`PrivacyPolicy::initialContent()`) — it is a placeholder
+  draft, not legally reviewed. Publish the real wording from `/petstaff/privacy`.
+- Merge/deploy timing (schema bump, see above).
+
+---
+
 ## Session 2026-12-06 — Random booking codes, Plan 10, `/view-check-in` console fix
 
 **Branch:** `feature/06-random-booking-code` off `develop`.

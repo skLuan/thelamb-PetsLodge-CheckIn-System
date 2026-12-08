@@ -21,7 +21,8 @@ const FORM_CONFIG = {
     // Shape version of the pl_checkin_data draft. Bump it when a release changes
     // the shape incompatibly; drafts with a NEWER version (e.g. after a rollback)
     // are quarantined instead of half-loaded. See CoreDataManager.validateStoredDraft.
-    DRAFT_SCHEMA_VERSION: 1,
+    // v2 (Plan 11): adds `privacyAccepted` (data-processing consent).
+    DRAFT_SCHEMA_VERSION: 2,
     // Where an invalid draft is moved, so it can still be inspected/recovered.
     DRAFT_BACKUP_KEY: "pl_checkin_data_backup",
 };
@@ -71,6 +72,8 @@ const DEFAULT_CHECKIN_STRUCTURE = {
     inventoryComplete: false,
     groomingAcknowledged: false,
     termsAccepted: false,
+    // Data-processing (privacy) policy consent — required by step 5 on the server.
+    privacyAccepted: false,
     lastUpdated: "",
     /**
      * Editing mode flag - indicates whether this check-in is being edited

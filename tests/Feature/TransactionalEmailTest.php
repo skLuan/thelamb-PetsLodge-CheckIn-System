@@ -112,7 +112,7 @@ class TransactionalEmailTest extends TestCase
 
         $response = $this->postJson('/api/checkin/step5/extra-info', [
             'checkin_id' => $checkIn->id,
-            'extra_data' => ['inventory' => [], 'grooming' => []],
+            'extra_data' => ['inventory' => [], 'grooming' => [], 'privacyAccepted' => true],
         ]);
 
         $response->assertStatus(200)->assertJson(['success' => true]);
@@ -173,7 +173,7 @@ class TransactionalEmailTest extends TestCase
 
         $this->postJson('/api/checkin/step5/extra-info', [
             'checkin_id' => $checkIn->id,
-            'extra_data' => ['inventory' => [], 'grooming' => []],
+            'extra_data' => ['inventory' => [], 'grooming' => [], 'privacyAccepted' => true],
         ])->assertStatus(200);
 
         Mail::assertQueued(
@@ -312,7 +312,7 @@ class TransactionalEmailTest extends TestCase
 
         $this->postJson('/api/checkin/step5/extra-info', [
             'checkin_id' => $checkIn->id,
-            'extra_data' => ['inventory' => [], 'grooming' => []],
+            'extra_data' => ['inventory' => [], 'grooming' => [], 'privacyAccepted' => true],
         ])->assertStatus(200)->assertJson(['success' => true]);
 
         Mail::assertNothingQueued();
@@ -342,7 +342,7 @@ class TransactionalEmailTest extends TestCase
 
         $this->postJson('/api/checkin/step5/extra-info', [
             'checkin_id' => $checkIn->id,
-            'extra_data' => ['inventory' => [], 'grooming' => []],
+            'extra_data' => ['inventory' => [], 'grooming' => [], 'privacyAccepted' => true],
         ])->assertStatus(200)->assertJson(['success' => true]);
     }
 

@@ -483,6 +483,31 @@ class CheckInApiController extends Controller
             $checkinId = $request->input('checkin_id');
             $extraData = $request->input('extra_data');
 
+            // Plan 11: data-processing consent is mandatory and enforced HERE — the
+            // disabled submit button is only a convenience. The accepted version is
+            // pinned on the row; step 5 runs once per pet, so every row of the
+            // booking gets it.
+            if (($extraData['privacyAccepted'] ?? null) !== true) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'You must authorize the processing of your personal data.',
+                    'errors' => ['extra_data.privacyAccepted' => ['The data processing policy must be accepted.']],
+                    'requiresPrivacyConsent' => true,
+                    'timestamp' => $timestamp,
+                ], 422);
+            }
+
+            $policy = \App\Models\PrivacyPolicy::active()->first();
+            if (! $policy) {
+                Log::error("CheckInApiController: Step 5 - no active privacy policy to pin [{$timestamp}]");
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'The data processing policy is not available. Please ask the front desk.',
+                    'timestamp' => $timestamp,
+                ], 422);
+            }
+
             Log::info("CheckInApiController: Step 5 - Processing extra info [{$timestamp}]", [
                 'checkin_id' => $checkinId,
                 'inventory_count' => count($extraData['inventory'] ?? []),
@@ -491,6 +516,8 @@ class CheckInApiController extends Controller
 
             // Get check-in
             $checkIn = \App\Models\CheckIn::findOrFail($checkinId);
+
+            $checkIn->update(['privacy_policy_id' => $policy->id]);
 
             // Process additional inventory if provided
             if (isset($extraData['inventory']) && is_array($extraData['inventory'])) {

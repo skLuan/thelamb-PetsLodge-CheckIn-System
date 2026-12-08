@@ -1,8 +1,15 @@
+{{-- Shared by the T&C editor and the data-processing policy editor (Plan 11):
+     PrivacyPolicyController passes heading / defaultTitle / updateRoute. --}}
+@php
+    $heading = $heading ?? 'Edit Terms & Conditions';
+    $defaultTitle = $defaultTitle ?? 'Terms & Conditions';
+    $updateRoute = $updateRoute ?? route('petstaff.terms.update');
+@endphp
 <x-app-layout>
     <div class="container mx-auto px-4 py-8">
 
         <div class="flex flex-wrap justify-between items-center gap-4 mb-6">
-            <h1 class="text-3xl font-bold">Edit Terms &amp; Conditions</h1>
+            <h1 class="text-3xl font-bold">{{ $heading }}</h1>
             <a href="{{ route('petstaff.dashboard') }}"
                 class="px-4 py-2 bg-gray-200 text-gray-800 rounded hover:bg-gray-300 transition">
                 &larr; Back to dashboard
@@ -48,7 +55,7 @@
 
         {{-- The preview mirrors the textarea via Alpine. `content` is seeded from the
              textarea itself on init so the ~9KB of HTML isn't duplicated into an attribute. --}}
-        <form method="POST" action="{{ route('petstaff.terms.update') }}" x-data="{ content: '' }"
+        <form method="POST" action="{{ $updateRoute }}" x-data="{ content: '' }"
             x-init="content = $refs.editor.value">
             @csrf
             @method('PUT')
@@ -56,7 +63,7 @@
             <div class="mb-4">
                 <label for="title" class="block text-sm font-medium text-gray-700 mb-1">Title</label>
                 <input type="text" id="title" name="title"
-                    value="{{ old('title', $terms->title ?? 'Terms & Conditions') }}"
+                    value="{{ old('title', $terms->title ?? $defaultTitle) }}"
                     class="w-full rounded border-gray-300 shadow-sm focus:border-green focus:ring-green">
             </div>
 

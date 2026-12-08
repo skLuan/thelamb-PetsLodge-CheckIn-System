@@ -34,6 +34,8 @@ Route::post('/checkin/step4/checkin-data', [App\Http\Controllers\CheckInApiContr
 Route::post('/checkin/step5/extra-info', [App\Http\Controllers\CheckInApiController::class, 'submitExtraInfo']);
 // Terms & Conditions — public read of the active version (used by the check-in popup)
 Route::get('/terms/active', [App\Http\Controllers\TermsAndConditionsController::class, 'show']);
+// Data-processing policy — public read of the active version (Plan 11)
+Route::get('/privacy/active', [App\Http\Controllers\PrivacyPolicyController::class, 'show']);
 
 // Session update route
 Route::post('/update-session-checkin', [App\Http\Controllers\CheckInApiController::class, 'updateSessionCheckIn']);

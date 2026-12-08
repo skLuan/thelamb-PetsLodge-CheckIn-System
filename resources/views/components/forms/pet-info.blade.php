@@ -53,7 +53,5 @@
             <textarea class="w-full" id="warnings" name="warnings" rows="3" placeholder="Enter any warnings or special notes"></textarea>
         </div>
     </div>
-    <div class="pl-input-container my-10 w-full flex">
-        <x-primary-button id="addPetBtn" class="mx-auto bg-green-dark text-white !text-xs">Add Pet</x-primary-button>
-    </div>
+    {{-- "Add Pet" / "Save Pet" (#addPetBtn) sits on the tabbar row next to Next. --}}
 </form>

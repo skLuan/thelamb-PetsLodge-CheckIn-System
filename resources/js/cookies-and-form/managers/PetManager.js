@@ -107,7 +107,19 @@ class PetManager {
 
         const updatedPets = currentData.pets.filter((_, index) => index !== petIndex);
 
-        return FormDataManager.updateCheckinData({ pets: updatedPets });
+        const updates = { pets: updatedPets };
+        // grooming.pets holds pet INDEXES: drop the removed one and shift the ones
+        // after it, or grooming would silently move to the next pet.
+        const groomingPets = currentData.grooming?.pets;
+        if (Array.isArray(groomingPets)) {
+            updates.grooming = {
+                pets: groomingPets
+                    .filter((i) => i !== petIndex)
+                    .map((i) => (i > petIndex ? i - 1 : i)),
+            };
+        }
+
+        return FormDataManager.updateCheckinData(updates);
     }
 
     /**
