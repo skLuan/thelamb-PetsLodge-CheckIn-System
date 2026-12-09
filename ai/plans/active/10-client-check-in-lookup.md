@@ -1,6 +1,6 @@
 # Plan 10 — Clients find their check-in securely (code + phone)
 
-**Status: planned only (2026-12-06) — no code.** Split out of Plan 09 (was its Part 3).
+**Status: planned only (2026-12-06) — no code.** Decisions taken 2026-12-08 (below). Split out of Plan 09 (was its Part 3).
 **Branch (when started):** `feature/10-client-check-in-lookup` off `develop`.
 
 ## Why
@@ -54,14 +54,26 @@ walked — one half of the problem is solved.
 - Edit / Delete of a booking the session has not unlocked → refused.
 - Staff (`pet.staff.only`) keep full access through Plan 09's search, unaffected.
 
-## Open decisions
+## Decisions (user, 2026-12-08)
 
-1. Second factor: **phone** (proposed — every booking has one, clients already type it) or
-   **last name** (exactly like Avianca; friendlier, but shared surnames are weaker).
-2. Closed (checked-out / cancelled) visits: viewable read-only, or "this visit is closed"?
-3. Mask email/address/phone on `/view-check-in` (e.g. `j***@gmail.com`, `•••• 2233`)?
-4. How long the unlocked session lasts (proposed: the browser session).
-5. What a returning client sees when they type only their phone to start a new check-in.
+1. **Second factor: phone.** Code + phone, as proposed above.
+2. **It must be switchable.** The lodge may prefer to keep today's phone-only lookup, so the
+   code requirement sits behind a boolean, e.g. `config('lodge.client_lookup_requires_code')`
+   ← `LODGE_LOOKUP_REQUIRES_CODE` (default to be settled when building — `false` keeps
+   production as it is today). With it `false`, `/check-in` asks only for the phone and
+   behaves as now; with it `true`, everything in "Proposal" applies. Tests cover both modes.
+   Note for the build: the session-unlock (proposal 5) and the Edit/Delete guard (6) are
+   worth having in **both** modes — in phone-only mode the session is unlocked by the phone.
+3. **Closed visits** (checked-out / cancelled) show a "this visit is closed" message, no
+   data.
+4. **No masking:** `/view-check-in` shows email/address/phone in full — the client has
+   already proved code + phone, and needs to check and correct their own details.
+
+## Still open
+
+1. How long the unlocked session lasts (proposed: the browser session).
+2. What a returning client sees when they type only their phone to start a new check-in.
+3. Default value of the switch on production.
 
 ## Out of scope
 

@@ -89,6 +89,32 @@ The user asked for Avianca-style codes (`ACG5GK`) so codes can't be guessed or w
   when the popup is absent. Console clean in the browser.
 - Tests: `BookingCodeTest` 17, `CheckInSearchTest` 19; suite 205/0; QA scripts 17/17 and 16/16.
 
+## Execution notes — 2026-12-08 close-out
+
+The user asked to close the plan. Final state per item:
+
+| # | Final state |
+|---|---|
+| 1 | **Not ours** — Simon's item; tracked on the Notion board, not here. |
+| 2 | Done 2026-11-27. |
+| 3 | **Closed as not reproducible.** Re-checked: no stray `?` literal in views/JS; the PDF's only non-ASCII glyphs (`•`, `·`) are in WinAnsi, so dompdf renders them. Reopen in v1.1 with a screenshot. |
+| 4 | **Done (agent proofread), pending a human glance.** Three lines fixed: drop-in confirmation "If all is ok, please print the check in, our team…" → "If everything looks right, please print your check-in. Our team will be with you shortly."; `/check-in` and `/drop-in` now ask for a "phone number". Emails, `CheckInSummary` and step 6 read correctly. `view-check-in`'s "See you later alligator 😄 🐊" left as is (tone is a product choice). |
+| 5 | Done 2026-11-27. |
+| 6 | Done 2026-11-27. |
+| 7 | Done 2026-12-05 / 2026-12-06 (random `PL-ACG5GK`), deployed. |
+| 8 | **Deferred to v1.1** — still paused, needs a brand decision from Lamb. Listed in the master plan's "Deferred to v1.1". |
+
+**Found during the #4 proofread (security, pre-existing) — fixed the same day on this
+branch, see `ai/JOURNAL.md` 2026-12-08 and `HealthNotesEscapingTest`:** client-entered
+health text (`healthBehaviors`) and `warnings` are concatenated into HTML and printed with
+`{!! $note !!}` in `components/CheckInSummary.blade.php` (step 6, staff booking detail)
+and `Drop-in-confirmation.blade.php`, and with `${…}` into `innerHTML` in
+`reactivitySystem/SummaryRenderer.js`. A client can store markup that runs in a staff
+browser. Blade now prints the text with `{{ }}`; `SummaryRenderer.escape()` wraps every
+draft value.
+
+Screenshots per item (a rule below) were not taken for #4 — three one-line copy changes.
+
 ## Rules
 
 - One commit per item, message referencing the Notion task name.
@@ -98,7 +124,8 @@ The user asked for Avianca-style codes (`ACG5GK`) so codes can't be guessed or w
 
 ## Definition of done
 
-- [ ] Items 2–6 merged with screenshots.
-- [ ] 1 confirmed done by Simon.
-- [ ] 7–8 either done (if unpaused) or explicitly deferred to v1.1 in the master plan.
-      *(#7 done 2026-12-05, pending deploy; #8 still paused.)*
+- [x] Items 2–6 merged. *(#3 closed as not reproducible, #4 pending a human glance —
+      2026-12-08 close-out.)*
+- [x] ~~1 confirmed done by Simon.~~ *Out of this plan: Simon's item, tracked in Notion.*
+- [x] 7–8 either done (if unpaused) or explicitly deferred to v1.1 in the master plan.
+      *(#7 done and deployed; #8 deferred to v1.1 2026-12-08.)*

@@ -8,7 +8,7 @@
  <div class="container text-center px-4 py-8 max-w-screen-sm mx-auto">
      <img src="{{ asset('images/logo-pets-lodge.png') }}" alt="Pet Lodge & Spa Logo" class="logo w-48 mx-auto">
      <h1 class="text-green-dark">Check In</h1>
-     <p class="text-lg">Please enter your phone to start your process</p>
+     <p class="text-lg">Please enter your phone number to start your check-in</p>
      <form id="checkInForm">
          <input type="tel" id="phone" name="phone" placeholder="321 6549 879" pattern="[0-9]{10}" required>
          <x-primary-button class="bg-yellow mt-6 !text-base shadow-md !text-brown-dark !font-bold">
