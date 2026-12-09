@@ -77,6 +77,10 @@ Older journal entries and done plans mention `AIplans/`, `plans/` and a root
   the dashboard must `seed(StatusSeeder::class)`.
 - `strip_tags` alone is **not** XSS-safe: remove script/style/iframe/object/embed blocks
   whole before it runs.
+- **Client-typed text is never raw HTML.** Health notes went through `{!! !!}` and
+  `innerHTML` and reached staff browsers (stored XSS, fixed 2026-12-08). In Blade use
+  `{{ }}` (keep label markup apart from the text). In JS, wrap every draft value in
+  `SummaryRenderer.escape()` (or build with `textContent`).
 - `app.js` is a **deferred module**: inline Blade scripts run before it and need the
   existing `setTimeout` retry pattern to find `window.*` globals.
 - The container reads **`.env.docker`**, not `.env`. A key added to `.env` is invisible
