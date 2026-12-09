@@ -59,7 +59,7 @@ services:
     restart: unless-stopped
     working_dir: /var/www
     ports:
-      - "8080:8000"
+      - "8070:8000"
     depends_on:
       mysql:
         condition: service_healthy

@@ -64,6 +64,25 @@
             @endif
         </div>
 
+        {{-- Inventory is booking-level: shown ONCE, above the pets (same as /view-check-in). --}}
+        @if (isset($checkinData['inventory']) && is_array($checkinData['inventory']))
+            <div class="mb-4 bg-yellow-50 rounded-lg p-3" data-inventory-section>
+                <div class="font-semibold text-yellow-800 mb-1">🎒 Items to Store
+                    (<span data-inventory-count>{{ count($checkinData['inventory']) }}</span>
+                    item<span data-inventory-plural>{{ count($checkinData['inventory']) > 1 ? 's' : '' }}</span>)
+                </div>
+                <div class="pl-4 text-sm" data-inventory-list>
+                    @if (count($checkinData['inventory']) > 0)
+                        @foreach ($checkinData['inventory'] as $item)
+                            <div>• {{ $item }}</div>
+                        @endforeach
+                    @else
+                        <span class="text-gray-500">No items to store</span>
+                    @endif
+                </div>
+            </div>
+        @endif
+
         {{-- Pet Details --}}
         @if (isset($checkinData['pets']) && is_array($checkinData['pets']) && count($checkinData['pets']) > 0)
             <div class="mb-4" data-pets-section>
@@ -184,27 +203,6 @@
                                             @endforeach
                                         @endif
                                     </div>
-
-                                    {{-- Inventory --}}
-                                    @if (isset($checkinData['inventory']) && is_array($checkinData['inventory']))
-                                        <div class="mb-4" data-inventory-section>
-                                            <div class="font-semibold text-yellow-800 mb-1">🎒 Items to Store
-                                                (<span
-                                                    data-inventory-count>{{ count($checkinData['inventory']) }}</span>
-                                                item<span
-                                                    data-inventory-plural>{{ count($checkinData['inventory']) > 1 ? 's' : '' }}</span>)
-                                            </div>
-                                            <div class="pl-4 text-sm" data-inventory-list>
-                                                @if (count($checkinData['inventory']) > 0)
-                                                    @foreach ($checkinData['inventory'] as $item)
-                                                        <div>• {{ $item }}</div>
-                                                    @endforeach
-                                                @else
-                                                    <span class="text-gray-500">No items to store</span>
-                                                @endif
-                                            </div>
-                                        </div>
-                                    @endif
                                 </div>
 
                                 <div class="grid grid-cols-2 gap-4 my-4">

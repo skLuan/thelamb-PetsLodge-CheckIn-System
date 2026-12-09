@@ -29,21 +29,57 @@ class PetStaffDashboardController extends Controller
             ->orderBy('check_in', 'desc')
             ->get();
 
-        // Plan 11: one card per booking in each column. A booking with pets in
-        // both states appears in both, each card listing only that column's pets.
-        $checkedInBookings = $this->groupByBooking($checkedInPets);
+        // Plan 11: one card per booking. Once a booking has started dropping in,
+        // it lives in the Dropped-In column only: its still-CHECKED_IN pets are
+        // listed in that card's warning box (`pendingPets`), not as a second card.
         $droppedInBookings = $this->groupByBooking($droppedInPets);
+        $allCheckedIn = $this->groupByBooking($checkedInPets);
 
-        // Dropped-In cards warn about the same booking's pets still CHECKED_IN.
-        $pendingCounts = $checkedInBookings->map->count();
+        $pendingPets = $allCheckedIn->only($droppedInBookings->keys()->all());
+        $checkedInBookings = $allCheckedIn->except($droppedInBookings->keys()->all());
 
         return view('petstaff.dashboard', [
             'checkedInPets' => $checkedInPets,
             'droppedInPets' => $droppedInPets,
             'checkedInBookings' => $checkedInBookings,
             'droppedInBookings' => $droppedInBookings,
-            'pendingCounts' => $pendingCounts,
+            'pendingPets' => $pendingPets,
+            'pendingCounts' => $pendingPets->map->count(),
         ]);
+    }
+
+    /**
+     * "Drop all pets": every CHECKED_IN row of one booking becomes DROPPED_IN.
+     * Same per-row update and notification as dropped_in().
+     */
+    public function droppedInBooking(Request $request, string $code)
+    {
+        $checkedIn = Status::where('name', 'CHECKED_IN')->value('id');
+        $rows = CheckIn::where('booking_code', $code)->where('status_id', $checkedIn)->get();
+
+        abort_if($rows->isEmpty(), 404);
+
+        foreach ($rows as $checkIn) {
+            $this->markDroppedIn($checkIn);
+        }
+
+        $message = $rows->count() === 1 ? '1 pet dropped in.' : "{$rows->count()} pets dropped in.";
+
+        if ($request->expectsJson()) {
+            return response()->json(['success' => true, 'message' => $message, 'ids' => $rows->pluck('id')]);
+        }
+
+        return $this->backTo($request)->with('success', $message);
+    }
+
+    private function markDroppedIn(CheckIn $checkIn): void
+    {
+        $checkIn->update([
+            'status_id' => Status::where('name', 'DROPPED_IN')->value('id'),
+            'check_out' => now(),
+        ]);
+
+        $this->announce(fn () => PetDroppedIn::dispatch($checkIn), 'drop-in', $checkIn->id);
     }
 
     /**
@@ -52,7 +88,9 @@ class PetStaffDashboardController extends Controller
      */
     private function groupByBooking(\Illuminate\Support\Collection $rows): \Illuminate\Support\Collection
     {
-        return $rows->groupBy(fn (CheckIn $c) => $c->booking_code ?: 'check-in-'.$c->id);
+        // toBase(): only()/except() on an Eloquent collection of groups would call
+        // getKey() on each group (a Collection) and throw.
+        return $rows->toBase()->groupBy(fn (CheckIn $c) => $c->booking_code ?: 'check-in-'.$c->id);
     }
 
     /**
@@ -61,14 +99,13 @@ class PetStaffDashboardController extends Controller
     public function dropped_in(Request $request, $id)
     {
         $checkIn = CheckIn::findOrFail($id);
-        $checkedOutStatus = Status::where('name', 'DROPPED_IN')->first();
 
-        $checkIn->update([
-            'status_id' => $checkedOutStatus->id,
-            'check_out' => now(),
-        ]);
+        $this->markDroppedIn($checkIn);
 
-        $this->announce(fn () => PetDroppedIn::dispatch($checkIn), 'drop-in', $checkIn->id);
+        // The dashboard's warning box drops a pending pet in without a reload.
+        if ($request->expectsJson()) {
+            return response()->json(['success' => true, 'id' => $checkIn->id]);
+        }
 
         return $this->backTo($request)
             ->with('success', 'Pet Dropped In successfully!');

@@ -66,6 +66,16 @@
                                     </span>
                                 </div>
 
+                                @if ($rows->count() > 1 && $rows->first()->booking_code)
+                                    <form action="{{ route('petstaff.booking.dropped-in', $rows->first()->booking_code) }}" method="POST" class="mb-2">
+                                        @csrf
+                                        <button type="submit"
+                                            class="w-full px-4 py-2 bg-green-dark text-white font-semibold rounded hover:bg-green transition">
+                                            Drop all pets ({{ $rows->count() }})
+                                        </button>
+                                    </form>
+                                @endif
+
                                 <div class="divide-y divide-green-lightest">
                                     @foreach ($rows as $checkIn)
                                         <div class="py-3">
@@ -112,7 +122,8 @@
                         @foreach ($droppedInBookings as $code => $rows)
                             @php
                                 $owner = $rows->first()->user;
-                                $pending = $pendingCounts[$code] ?? 0;
+                                $pendingRows = $pendingPets[$code] ?? collect();
+                                $pending = $pendingRows->count();
                             @endphp
                             <div class="border border-orange-200 rounded-lg p-4 bg-orange-50" data-booking-card="dropped-in">
                                 <div class="flex justify-between items-start mb-3">
@@ -128,10 +139,37 @@
                                     </span>
                                 </div>
 
+                                {{-- The booking's pets still CHECKED_IN live here, not as a second card in
+                                     the Checked-In column. "Drop in" works over fetch (no reload). --}}
                                 @if ($pending > 0)
-                                    <p class="mb-3 p-2 rounded bg-yellow-100 border border-yellow-300 text-sm text-yellow-900" role="status">
-                                        ⚠️ {{ $pending }} {{ $pending === 1 ? 'pet' : 'pets' }} of this check-in {{ $pending === 1 ? 'has' : 'have' }} not been dropped in yet
-                                    </p>
+                                    <div class="mb-3 p-3 rounded bg-yellow-100 border border-yellow-300 text-sm text-yellow-900"
+                                        data-pending-box>
+                                        <p class="font-semibold mb-2" role="status" data-pending-message>
+                                            ⚠️ {{ $pending }} {{ $pending === 1 ? 'pet' : 'pets' }} of this check-in {{ $pending === 1 ? 'has' : 'have' }} not been dropped in yet
+                                        </p>
+                                        <ul class="space-y-2">
+                                            @foreach ($pendingRows as $pendingRow)
+                                                <li class="flex items-center justify-between gap-2" data-pending-pet>
+                                                    <span>{{ $pendingRow->pet->name }}
+                                                        <span class="text-yellow-800">· {{ $pendingRow->pet->kindOfPet->name ?? 'N/A' }}</span></span>
+                                                    <button type="button"
+                                                        class="px-3 py-1 bg-green text-white rounded hover:bg-green-dark transition disabled:opacity-50"
+                                                        data-drop-in-url="{{ route('petstaff.dropped-in', $pendingRow->id) }}"
+                                                        data-pet-name="{{ $pendingRow->pet->name }}">
+                                                        Drop in
+                                                    </button>
+                                                </li>
+                                            @endforeach
+                                        </ul>
+                                        @if ($pending > 1)
+                                            <form action="{{ route('petstaff.booking.dropped-in', $code) }}" method="POST" class="mt-2">
+                                                @csrf
+                                                <button type="submit" class="w-full px-3 py-1 bg-green-dark text-white rounded hover:bg-green transition">
+                                                    Drop all ({{ $pending }})
+                                                </button>
+                                            </form>
+                                        @endif
+                                    </div>
                                 @endif
 
                                 <div class="divide-y divide-orange-200">
@@ -181,4 +219,33 @@
             </div>
         </div>
     </div>
+
+    <script>
+        // Pending pets in a Dropped-In card: drop one in without leaving the page.
+        // A successful drop-in reloads so the pet joins the card's list with its
+        // Checkout / Re-Print buttons (rendered server-side).
+        document.addEventListener('click', async (event) => {
+            const button = event.target.closest('[data-drop-in-url]');
+            if (!button) return;
+
+            button.disabled = true;
+            button.textContent = 'Dropping in…';
+            try {
+                const response = await fetch(button.dataset.dropInUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '{{ csrf_token() }}',
+                    },
+                });
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                window.location.reload();
+            } catch (error) {
+                console.warn('Drop-in failed', error);
+                button.disabled = false;
+                button.textContent = 'Retry';
+                alert('Could not drop in ' + button.dataset.petName + '. Please try again.');
+            }
+        });
+    </script>
 </x-app-layout>

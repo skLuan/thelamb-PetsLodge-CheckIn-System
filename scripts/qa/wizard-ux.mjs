@@ -93,12 +93,38 @@ await goStep(6);
 check('step 6: Next hidden', await evaluate(`document.getElementById('nextStep').style.display`), 'none');
 check('step 6: Submit visible on the tabbar row', [await visible('finalSubmit'), await evaluate(`document.getElementById('finalSubmit').parentElement.id`)], [true, 'stepNavigation']);
 check('step 6: Submit disabled before consent', await disabled('finalSubmit'), true);
-await evaluate(`(async () => { const cb = document.getElementById('finalTermsAccepted'); cb.checked = true; cb.dispatchEvent(new Event('change', {bubbles:true})); await new Promise(r => setTimeout(r, 400)); })()`);
+check('step 6 entry: T&C does not pop up by itself', await visible('termsConditionsPopup'), false);
+
+// Consent gates: the first tick opens the document instead of ticking.
+const readAndAccept = (contentId, boxId, continueId) => evaluate(`(async () => {
+    const c = document.getElementById('${contentId}'); c.scrollTop = c.scrollHeight; c.dispatchEvent(new Event('scroll'));
+    await new Promise(r => setTimeout(r, 100));
+    const box = document.getElementById('${boxId}'); box.click();
+    await new Promise(r => setTimeout(r, 300));
+    document.getElementById('${continueId}').click();
+    await new Promise(r => setTimeout(r, 300));
+})()`);
+const click = (id) => evaluate(`(async () => { document.getElementById('${id}').click(); await new Promise(r => setTimeout(r, 400)); })()`);
+
+await click('finalTermsAccepted');
+check('first T&C tick opens the T&C', await visible('termsConditionsPopup'), true);
+check('first T&C tick is held back', [await evaluate(`document.getElementById('finalTermsAccepted').checked`), (await draft())?.termsAccepted], [false, false]);
+await readAndAccept('termsContent', 'termsAccepted', 'continueButton');
+check('after reading: T&C accepted and popup closed', [(await draft())?.termsAccepted, await evaluate(`document.getElementById('finalTermsAccepted').checked`), await visible('termsConditionsPopup')], [true, true, false]);
 check('T&C only: Submit still disabled', await disabled('finalSubmit'), true);
-await evaluate(`(async () => { const cb = document.getElementById('finalPrivacyAccepted'); cb.checked = true; cb.dispatchEvent(new Event('change', {bubbles:true})); await new Promise(r => setTimeout(r, 400)); })()`);
+
+await click('finalPrivacyAccepted');
+check('first privacy tick opens the policy', await visible('privacyPolicyPopup'), true);
+check('first privacy tick is held back', (await draft())?.privacyAccepted, false);
+await readAndAccept('privacyContent', 'privacyPopupAccepted', 'privacyContinueButton');
 check('privacyAccepted stored', (await draft())?.privacyAccepted, true);
 check('T&C + privacy: Submit enabled', await disabled('finalSubmit'), false);
-check('privacy link points to /privacy', await evaluate(`[...document.querySelectorAll('#step6 a')].some(a => a.getAttribute('href').endsWith('/privacy'))`), true);
+
+// Once read, the boxes toggle directly.
+await click('finalPrivacyAccepted');
+check('after reading: untick works directly', [(await draft())?.privacyAccepted, await visible('privacyPolicyPopup')], [false, false]);
+await click('finalPrivacyAccepted');
+check('after reading: re-tick works directly', [(await draft())?.privacyAccepted, await visible('privacyPolicyPopup')], [true, false]);
 
 // A2 bundle: deleting a pet re-indexes grooming.pets ([1] → [0] after removing Alpha).
 await goStep(2);

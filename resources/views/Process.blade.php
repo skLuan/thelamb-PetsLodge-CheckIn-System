@@ -26,6 +26,7 @@
         </div>
         <x-pop-ups.feeding-medication />
         <x-pop-ups.terms-conditions />
+        <x-pop-ups.privacy-policy />
         <x-pop-ups.confirm-delete />
         <x-tabbar />
     </div>

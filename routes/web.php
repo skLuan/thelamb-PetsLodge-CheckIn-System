@@ -49,6 +49,9 @@ Route::middleware(['auth', 'pet.staff.only'])->group(function () {
     Route::get('/petstaff/dashboard', [PetStaffDashboardController::class, 'index'])->name('petstaff.dashboard');
     Route::post('/petstaff/checkout/{id}', [PetStaffDashboardController::class, 'checkout'])->name('petstaff.checkout');
     Route::post('/petstaff/dropped-in/{id}', [PetStaffDashboardController::class, 'dropped_in'])->name('petstaff.dropped-in');
+    Route::post('/petstaff/bookings/{code}/dropped-in', [PetStaffDashboardController::class, 'droppedInBooking'])
+        ->where('code', App\Models\CheckIn::CODE_PATTERN)
+        ->name('petstaff.booking.dropped-in');
     Route::post('/petstaff/cancel/{id}', [PetStaffDashboardController::class, 'cancel'])->name('petstaff.cancel');
     Route::post('/petstaff/reprint/{id}', [PetStaffDashboardController::class, 'reprint'])->name('petstaff.reprint');
     // The only way to read a printed summary — they live on the private disk

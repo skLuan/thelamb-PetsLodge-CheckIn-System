@@ -333,19 +333,8 @@ class NavigationManager {
                         }
                     }, 50); // Reduced delay for faster popup display
                 }
-                // Show terms popup only after grooming is acknowledged but terms not accepted
-                else if (inventoryReady && groomingAcknowledged && !termsAccepted) {
-                    console.log('📢 [NavigationManager] Showing terms popup');
-                    setTimeout(() => {
-                        const termsPopup = document.getElementById('termsConditionsPopup');
-                        if (termsPopup) {
-                            console.log('✅ [NavigationManager] Terms popup found and showing');
-                            termsPopup.classList.remove('hidden');
-                        } else {
-                            console.error('❌ [NavigationManager] Terms popup not found in DOM');
-                        }
-                    }, 50); // Reduced delay for faster popup display
-                }
+                // The T&C no longer pops up on step entry: it opens the first time the
+                // client ticks the step 6 box (PopupManager.initializeConsentGates).
 
                 nextButton.disabled = !shouldEnable;
                 if (nextButton.disabled) {

@@ -63,15 +63,8 @@ class ValidationManager {
                     return false;
                 }
 
-                // Show terms popup only after grooming is acknowledged
-                if (!termsAccepted) {
-                    console.log('📢 [ValidationManager] Showing terms popup');
-                    setTimeout(() => {
-                        this.showTermsPopup();
-                    }, 50);
-                    return false;
-                }
-
+                // T&C are accepted on step 6 (the first tick opens the document —
+                // PopupManager.initializeConsentGates), not here.
                 return true;
 
             default:

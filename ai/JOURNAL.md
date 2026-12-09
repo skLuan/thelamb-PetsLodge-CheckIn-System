@@ -10,6 +10,23 @@
 
 ---
 
+## Session 2026-12-09 — Plan 11 follow-up (user feedback)
+
+- Shared `x-check-in-summary` (step 6 + drop-in confirmation + staff detail) and the JS
+  `SummaryRenderer`: Items to Store once, **above** the pets (was repeated per pet in
+  Blade, last in JS). Items are now HTML-escaped in the JS renderer.
+- Consent gates: first tick of T&C / data policy opens the modal (new
+  `pop-ups/privacy-policy.blade.php`); AGENTS §6f rule 5. T&C close button no longer
+  traps the user.
+- Dashboard: started bookings only in Dropped-In, pending pets inside the warning with
+  JS "Drop in" + "Drop all"; "Drop all pets" on Checked-In cards (`droppedInBooking`).
+  Trap: `only()`/`except()` on an *Eloquent* collection of groups calls `getKey()` → use `toBase()`.
+- **Local app is now on port 8070** (8080 answers 404 from something else): run QA with
+  `QA_BASE_URL=http://localhost:8070`.
+- Suite **219/0**; `wizard-ux.mjs` 37/37, `pet-selection` 17/17, `draft-storage` 16/16.
+
+---
+
 ## Session 2026-12-07 — Plan 11: wizard UX, data-processing policy, dashboard by booking
 
 **Branch:** `feature/11-wizard-ux-privacy` off `develop`. Plan: `ai/plans/active/11-wizard-ux-privacy-and-fixes.md`.

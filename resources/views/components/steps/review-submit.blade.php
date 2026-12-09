@@ -31,8 +31,8 @@
                         class="mr-3 mb-0 h-4 w-4 focus:ring-green border-gray-300 rounded">
                     <span class="text-sm text-gray-700">I authorize the processing of my personal data</span>
                 </label>
-                <a href="{{ route('privacy.show') }}" target="_blank" rel="noopener"
-                    class="text-sm text-blue-600 hover:text-blue-800 underline">Read the Data Processing Policy</a>
+                <button type="button" id="readPrivacyAgainBtn" data-privacy-url="{{ route('privacy.show') }}"
+                    class="text-sm text-blue-600 hover:text-blue-800 underline cursor-pointer">Read the Data Processing Policy</button>
             </div>
             <p class="text-xs text-gray-500">By submitting this check-in, you agree to our terms and
                 conditions regarding pet care services.</p>

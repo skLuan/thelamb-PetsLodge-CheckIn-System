@@ -62,15 +62,14 @@ class SummaryRenderer {
         // Emergency contact section
         summaryHTML += this.renderEmergencyContactSection(cookieData.user?.emergencyContact);
 
+        // Inventory is booking-level: once, above the pets (same as /view-check-in).
+        summaryHTML += this.renderInventorySection(cookieData.inventory);
+
         // Pets information with detailed breakdown
         summaryHTML += this.renderPetsSection(cookieData.pets);
 
-
         // Grooming details section
         summaryHTML += this.renderGroomingDetailsSection(cookieData.groomingDetails);
-
-        // Inventory information section
-        summaryHTML += this.renderInventorySection(cookieData.inventory);
 
         summaryElement.innerHTML = summaryHTML;
 
@@ -90,14 +89,8 @@ class SummaryRenderer {
      */
     static setupPrivacyCheckbox(checkbox, privacyAccepted = false) {
         if (!checkbox) return;
+        // Writes go through PopupManager.initializeConsentGates (first tick opens the policy).
         checkbox.checked = !!privacyAccepted;
-        if (checkbox.dataset.bound === '1') return;
-        checkbox.dataset.bound = '1';
-        checkbox.addEventListener('change', function () {
-            import('../FormDataManager.js').then(({ FormDataManager }) => {
-                FormDataManager.setPrivacyAccepted(this.checked);
-            });
-        });
     }
 
     /**
@@ -335,19 +328,20 @@ class SummaryRenderer {
     static renderInventorySection(inventory) {
         if (!inventory || inventory.length === 0) {
             return `
-                <div class="mb-4">
+                <div class="mb-4 bg-yellow-50 rounded-lg p-3">
                     <div class="font-semibold text-yellow-800 mb-1">🎒 Items to Store</div>
                     <div class="pl-4 text-sm text-gray-500">No items to store</div>
                 </div>`;
         }
 
+        const escape = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         let html = `
-            <div class="mb-4">
+            <div class="mb-4 bg-yellow-50 rounded-lg p-3">
                 <div class="font-semibold text-yellow-800 mb-1">🎒 Items to Store (${inventory.length} item${inventory.length > 1 ? 's' : ''})</div>
                 <div class="pl-4 text-sm">`;
 
-        inventory.forEach((item, index) => {
-            html += `• ${item}<br>`;
+        inventory.forEach((item) => {
+            html += `• ${escape(item)}<br>`;
         });
 
         html += `
@@ -369,20 +363,8 @@ class SummaryRenderer {
     static setupTermsCheckbox(checkbox, termsAccepted = false) {
         if (!checkbox) return;
 
-        // Set checkbox state based on cookie data
-        checkbox.checked = termsAccepted;
-
-        // Remove existing event listeners to avoid duplicates
-        const newCheckbox = checkbox.cloneNode(true);
-        checkbox.parentNode.replaceChild(newCheckbox, checkbox);
-
-        // Add event listener to the new checkbox
-        newCheckbox.addEventListener('change', function() {
-            // Import FormDataManager dynamically to avoid circular imports
-            import('../FormDataManager.js').then(({ FormDataManager }) => {
-                FormDataManager.setTermsAccepted(this.checked);
-            });
-        });
+        // Writes go through PopupManager.initializeConsentGates (first tick opens the T&C).
+        checkbox.checked = !!termsAccepted;
     }
 
     /**
@@ -394,7 +376,8 @@ class SummaryRenderer {
      * @returns {void}
      */
     static setupReadTermsButton(button) {
-        if (!button) return;
+        if (!button || button.dataset.bound === '1') return;
+        button.dataset.bound = '1';
 
         button.addEventListener('click', function() {
             // Import ValidationManager dynamically

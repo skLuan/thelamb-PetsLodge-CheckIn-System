@@ -668,16 +668,13 @@ class PopupManager {
         }
 
         // Handle close button - just close popup without proceeding
+        // Closing without accepting is allowed: the step 6 box simply stays unticked
+        // (and the next tick opens the document again).
         if (closeTermsPopupBtn) {
             closeTermsPopupBtn.addEventListener('click', function() {
-                if (termsAcceptedCheckbox && termsAcceptedCheckbox.checked) {
-                    FormDataManager.hideTermsPopup();
-                    // Update tabbar to reflect terms acceptance
-                    if (typeof window.updateTabbarForStep === 'function') {
-                        window.updateTabbarForStep();
-                    }
-                } else {
-                    alert('Please read the terms and conditions and check the box to accept.');
+                FormDataManager.hideTermsPopup();
+                if (typeof window.updateTabbarForStep === 'function') {
+                    window.updateTabbarForStep();
                 }
             });
         }
@@ -707,33 +704,131 @@ class PopupManager {
             });
         }
 
-        // Handle finalTermsAccepted checkbox from receipt section
-        const finalTermsCheckbox = document.getElementById('finalTermsAccepted');
-        if (finalTermsCheckbox) {
-            finalTermsCheckbox.addEventListener('change', function() {
+        // Step 6's #finalTermsAccepted / #finalPrivacyAccepted are handled by
+        // initializeConsentGates() (the first tick opens the document).
+        PopupManager.initializeConsentGates();
+    }
+
+    /**
+     * Plan 11: the FIRST time the client ticks "I accept the Terms" or "I authorize
+     * the processing of my personal data", the tick is held back and the document
+     * opens instead. The modal's own checkbox unlocks only at the end of the text;
+     * ticking it accepts and checks the step 6 box. Once read (`consentRead` in the
+     * draft, so a reload remembers it) the step 6 box toggles directly.
+     *
+     * Bound by delegation on `document`, once: SummaryRenderer re-creates the
+     * step 6 checkboxes on every repaint.
+     */
+    static initializeConsentGates() {
+        if (PopupManager._consentGatesBound) return;
+        PopupManager._consentGatesBound = true;
+
+        const gates = {
+            terms: {
+                finalId: 'finalTermsAccepted',
+                popupId: 'termsConditionsPopup',
+                contentId: 'termsContent',
+                popupCheckboxId: 'termsAccepted',
+                continueId: 'continueButton',
+                againId: 'readTermsAgainBtn',
+                accept: (v) => FormDataManager.setTermsAccepted(v),
+            },
+            privacy: {
+                finalId: 'finalPrivacyAccepted',
+                popupId: 'privacyPolicyPopup',
+                contentId: 'privacyContent',
+                popupCheckboxId: 'privacyPopupAccepted',
+                continueId: 'privacyContinueButton',
+                closeId: 'closePrivacyPopup',
+                againId: 'readPrivacyAgainBtn',
+                accept: (v) => FormDataManager.setPrivacyAccepted(v),
+            },
+        };
+
+        const wasRead = (key) => !!FormDataManager.getCheckinData()?.consentRead?.[key];
+
+        const open = (gate) => {
+            const popup = document.getElementById(gate.popupId);
+            if (!popup) return false;
+            const content = document.getElementById(gate.contentId);
+            const box = document.getElementById(gate.popupCheckboxId);
+            const cont = document.getElementById(gate.continueId);
+            popup.classList.remove('hidden');
+            if (content) {
+                content.scrollTop = 0;
+                // Short text that does not scroll is "read" as soon as it is shown.
+                const fits = content.scrollHeight <= content.clientHeight + 1;
+                if (box) {
+                    box.checked = false;
+                    box.disabled = !fits;
+                    box.style.opacity = fits ? '1.0' : '0.4';
+                }
+            }
+            cont?.classList.add('hidden');
+            return true;
+        };
+
+        Object.entries(gates).forEach(([key, gate]) => {
+            const content = document.getElementById(gate.contentId);
+            const box = document.getElementById(gate.popupCheckboxId);
+            const popup = document.getElementById(gate.popupId);
+            const cont = document.getElementById(gate.continueId);
+
+            // The T&C popup already has its own scroll handler; add one for privacy.
+            if (key === 'privacy' && content && box) {
+                content.addEventListener('scroll', function () {
+                    const atBottom = Math.abs(this.scrollHeight - this.clientHeight - this.scrollTop) < 2;
+                    if (atBottom) {
+                        box.disabled = false;
+                        box.style.opacity = '1.0';
+                    }
+                });
+            }
+
+            // Ticking the modal's checkbox = read and accepted.
+            box?.addEventListener('change', function () {
+                const final = document.getElementById(gate.finalId);
                 if (this.checked) {
-                    FormDataManager.setTermsAccepted(true);
-                    // Update the popup checkbox as well
-                    if (termsAcceptedCheckbox) {
-                        termsAcceptedCheckbox.checked = true;
-                    }
-                    // Show continue button in popup
-                    if (continueButton) {
-                        continueButton.classList.remove('hidden');
-                    }
+                    const data = FormDataManager.getCheckinData() || {};
+                    FormDataManager.updateCheckinData({ consentRead: { ...(data.consentRead || {}), [key]: true } });
+                    gate.accept(true);
+                    if (final) final.checked = true;
+                    cont?.classList.remove('hidden');
                 } else {
-                    FormDataManager.setTermsAccepted(false);
-                    // Update the popup checkbox as well
-                    if (termsAcceptedCheckbox) {
-                        termsAcceptedCheckbox.checked = false;
-                    }
-                    // Hide continue button in popup
-                    if (continueButton) {
-                        continueButton.classList.add('hidden');
-                    }
+                    gate.accept(false);
+                    if (final) final.checked = false;
+                    cont?.classList.add('hidden');
                 }
             });
-        }
+
+            cont?.addEventListener('click', () => popup?.classList.add('hidden'));
+            if (gate.closeId) {
+                document.getElementById(gate.closeId)?.addEventListener('click', () => popup?.classList.add('hidden'));
+            }
+        });
+
+        // Step 6 checkboxes: hold back the first tick and open the document.
+        document.addEventListener('click', (event) => {
+            const entry = Object.entries(gates).find(([, g]) => event.target?.id === g.finalId);
+            if (!entry) return;
+            const [key, gate] = entry;
+            const checkbox = event.target;
+
+            if (checkbox.checked && !wasRead(key)) {
+                event.preventDefault(); // stays unticked until read in the modal
+                open(gate);
+                return;
+            }
+            gate.accept(checkbox.checked);
+        }, true);
+
+        // "Read again" links: privacy is bound here; T&C keeps its own handler.
+        document.addEventListener('click', (event) => {
+            if (event.target?.closest?.('#readPrivacyAgainBtn')) {
+                event.preventDefault();
+                open(gates.privacy);
+            }
+        });
     }
 }
 

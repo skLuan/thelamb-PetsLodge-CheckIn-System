@@ -191,7 +191,7 @@ dead `/api/checkin/submit` endpoint it targeted was removed).
 | `app/Http/Controllers/CheckInFormController.php` | Renders form pages (new / pre-filled / view / **edit** / delete check-in). |
 | `app/Http/Controllers/CheckInController.php`     | Check-in web controller. |
 | `app/Http/Controllers/DropInController.php`      | Drop-in flow (staff-only). |
-| `app/Http/Controllers/PetStaffDashboardController.php` | Staff dashboard: checkout, cancel, reprint. Actions honour `return_to` = a booking code (back to its detail page). `index()` groups each column **by booking code** (`checkedInBookings` / `droppedInBookings`) plus `pendingCounts` (CHECKED_IN rows per code → the "N pets … not dropped in yet" warning on Dropped-In cards). A mixed booking shows in both columns. |
+| `app/Http/Controllers/PetStaffDashboardController.php` | Staff dashboard: checkout, cancel, reprint. Actions honour `return_to` = a booking code (back to its detail page). `index()` groups each column **by booking code**. Once a booking has a DROPPED_IN pet it shows **only** in the Dropped-In column; its still-CHECKED_IN pets are listed in that card's warning box (`pendingPets`) with a per-pet "Drop in" (fetch, JSON) and "Drop all". `droppedInBooking($code)` = "Drop all pets" (`POST /petstaff/bookings/{code}/dropped-in`). |
 | `app/Http/Controllers/PrivacyPolicyController.php` | Data-processing policy (Plan 11): editor `/petstaff/privacy` (reuses `petstaff/terms-edit`), public `/privacy` (`privacy.blade.php`) and `GET /api/privacy/active`. Extends the T&C controller for its sanitizer. |
 | `app/Http/Controllers/CheckInSearchController.php` | Staff search over bookings (`/petstaff/check-ins?q=`) and the read-only booking page (`/petstaff/check-ins/{code}`). |
 | `app/Http/Controllers/TermsAndConditionsController.php` | T&C editor for pet staff (`/petstaff/terms`) + public `GET /api/terms/active`. |
@@ -457,6 +457,11 @@ the first consent the **server** enforces (T&C acceptance is still client-side o
    per pet, so every row of the booking is pinned.
 4. The draft field is `privacyAccepted` (`DRAFT_SCHEMA_VERSION` → **2**). Set it only via
    `FormDataManager.setPrivacyAccepted()`.
+5. **Read before accepting.** `PopupManager.initializeConsentGates()` holds back the first
+   tick of `#finalTermsAccepted` / `#finalPrivacyAccepted` and opens the document
+   (`termsConditionsPopup` / `privacyPolicyPopup`); its checkbox unlocks at the end of the
+   text. `consentRead.{terms,privacy}` in the draft remembers it. The T&C no longer pops
+   up on step entry or blocks step 4.
 
 ## 6g. Grooming pets selector (step 5)
 

@@ -76,5 +76,14 @@ class AppServiceProvider extends ServiceProvider
 
             $view->with('activeTerms', $terms);
         });
+
+        // Same for the data-processing policy modal (Plan 11).
+        View::composer('components.pop-ups.privacy-policy', function ($view) {
+            $policy = Schema::hasTable('privacy_policies')
+                ? \App\Models\PrivacyPolicy::active()->first()
+                : null;
+
+            $view->with('activePrivacyPolicy', $policy);
+        });
     }
 }
