@@ -66,6 +66,58 @@
 
 ---
 
+## Session 2026-12-08 — Plan 06 closed; Plan 10 decisions; stored XSS in health notes fixed
+
+**Worktree branch:** `claude/project-review-close-items-f02e11` off `develop` (`129e340`).
+Uncommitted. The main checkout is on `feature/11-wizard-ux-privacy` with uncommitted Plan 11
+work, so I avoided every file Plan 11 touches.
+
+- **Plan 06 closed** → `ai/plans/done/`. #4: an agent proofread fixed three lines (drop-in
+  confirmation sentence; "phone number" on `/check-in` and `/drop-in`). #3 not reproducible.
+  #8 moved to the master plan's new **"Deferred to v1.1"** section; #1 stays Simon's.
+- **Plan 10 decisions** (user): phone as second factor, **behind an on/off switch** so the
+  lodge can keep phone-only; closed visits show a message only; no masking. 3 minor
+  questions left in the plan.
+- **Stored XSS fixed (user said "fix it here"):** client-entered `healthBehaviors` /
+  `warnings` were concatenated into HTML and printed with `{!! $note !!}` in
+  `CheckInSummary.blade.php` (step 6, staff booking detail) and
+  `Drop-in-confirmation.blade.php`, so a client could run script in a staff browser. Now
+  the notes are `label`/`text` pairs and the text goes through `{{ }}`. In
+  `SummaryRenderer.js` **every** draft value was interpolated into `innerHTML` (name,
+  email, feeding, items, grooming notes…); all go through the new
+  `SummaryRenderer.escape()`. Tests: `HealthNotesEscapingTest` (2, both pages, red before
+  the fix). JS checked in Node against the real module with a malicious draft: 23 raw tags
+  before, 0 after. `vite build` OK. **Not checked in a browser:** the app on :8070 serves the
+  main checkout, not this worktree.
+  - Same raw pattern, **not touched, dead code:** `CheckInSummaryUpdater.js` (imported
+    nowhere) and `PopupManager.updateGroomingSummary()` (`#groomingSummary` exists in no
+    view). The PDF already escaped (`{{ $note }}`).
+  - **Merge note:** Plan 11 has uncommitted edits to `CheckInSummary.blade.php` and
+    `SummaryRenderer.js` (it escapes items in JS on its own). Expect small conflicts. Keep
+    this branch's `escape()` on every value.
+- **Running a worktree's tests in Docker:** the container mounts the main checkout, so
+  symlinking `vendor` alone runs the worktree's tests against the **main checkout's
+  `app/`**. The Composer autoloader resolves `App\` from `/var/www`, which produced 19 bogus
+  failures. That needs a bootstrap that re-points `App\` / `Database\` / `Tests\` (PSR-4
+  and classmap) to the worktree, plus `public/build` linked for the Vite manifest. With
+  both: **205/0**, then **207/0** with the XSS tests. All links were removed afterwards
+  (the bootstrap file was temporary; recreate it from this description if needed).
+  Building the worktree's assets works with `node ../../../node_modules/vite/bin/vite.js
+  build`, but only after the container-made `vendor` symlink is gone: Windows can't read it
+  and Tailwind scans `vendor/`.
+
+### Left for a human
+
+- Glance at the three #4 copy lines (rule: English copy reviewed by a person).
+- Deploy the XSS fix soon (production is affected). Merging it with Plan 11 will conflict in
+  `CheckInSummary.blade.php` and `SummaryRenderer.js`.
+- Open step 6 and the drop-in confirmation in a browser once this is merged, to confirm
+  the summary looks the same.
+- Plan 10's remaining questions: unlock-session length, returning-client view, and the
+  switch's default value on production.
+
+---
+
 ## Session 2026-12-06 — Random booking codes, Plan 10, `/view-check-in` console fix
 
 **Branch:** `feature/06-random-booking-code` off `develop`.

@@ -18,6 +18,24 @@
  */
 class SummaryRenderer {
     /**
+     * Escape a value for HTML. Every value in the summary comes from the draft, i.e. was
+     * typed by the client (or loaded from the DB in edit mode, where STAFF see it), and
+     * the summary is written with innerHTML — so nothing may be interpolated unescaped.
+     *
+     * @static
+     * @param {*} value
+     * @returns {string}
+     */
+    static escape(value) {
+        return String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    /**
      * Update the check-in summary display
      *
      * Generates a comprehensive receipt-style summary of all check-in data
@@ -105,7 +123,7 @@ class SummaryRenderer {
         const checkinDate = cookieData.date ? new Date(cookieData.date).toLocaleDateString() : new Date().toLocaleDateString();
         return `
             <div class="mb-4 py-2 border-b border-green">
-            <div class="text-xs text-gray-500">Receipt ID: ${cookieData.id || 'N/A'}</div>
+            <div class="text-xs text-gray-500">Receipt ID: ${this.escape(cookieData.id || 'N/A')}</div>
                 <div class="text-sm flex justify-between pt-1 text-gray-500">Check-in Date: <strong>${checkinDate}</strong></div>
             
             </div>
@@ -127,12 +145,12 @@ class SummaryRenderer {
             <div class="mb-4 border-b pb-1">
                 <h3 class="font-semibold text-green-dark mb-1">👤 Owner Information</h3>
                 <div class="pl-4 text-sm">
-                    <div class="flex justify-between"><strong>Name:</strong> ${userInfo.name || 'Not provided'}</div>
-                    <div class="flex justify-between"><strong>Phone:</strong> ${userInfo.phone || 'Not provided'}</div>
-                    <div class="flex justify-between"><strong>Email:</strong> ${userInfo.email || 'Not provided'}</div>`;
+                    <div class="flex justify-between"><strong>Name:</strong> ${this.escape(userInfo.name || 'Not provided')}</div>
+                    <div class="flex justify-between"><strong>Phone:</strong> ${this.escape(userInfo.phone || 'Not provided')}</div>
+                    <div class="flex justify-between"><strong>Email:</strong> ${this.escape(userInfo.email || 'Not provided')}</div>`;
 
-        if (userInfo.address) html += `<div class="flex justify-between"><strong>Address:</strong> ${userInfo.address}</div>`;
-        if (userInfo.city && userInfo.zip) html += `<div class="flex justify-between"><strong>Location:</strong> ${userInfo.city}, ${userInfo.zip}</div>`;
+        if (userInfo.address) html += `<div class="flex justify-between"><strong>Address:</strong> ${this.escape(userInfo.address)}</div>`;
+        if (userInfo.city && userInfo.zip) html += `<div class="flex justify-between"><strong>Location:</strong> ${this.escape(userInfo.city)}, ${this.escape(userInfo.zip)}</div>`;
 
         html += `
                 </div>
@@ -156,8 +174,8 @@ class SummaryRenderer {
             <div class="mb-4">
                 <div class="font-semibold text-green-dark mb-1">🚨 Emergency Contact</div>
                 <div class="pl-4 text-sm">
-                    <div class="flex justify-between"><strong>Name:</strong> ${emergencyContact.name || 'Not provided'}</div>
-                    <div class="flex justify-between"><strong>Phone:</strong> ${emergencyContact.phone || 'Not provided'}</div>
+                    <div class="flex justify-between"><strong>Name:</strong> ${this.escape(emergencyContact.name || 'Not provided')}</div>
+                    <div class="flex justify-between"><strong>Phone:</strong> ${this.escape(emergencyContact.phone || 'Not provided')}</div>
                 </div>
             </div>`;
     }
@@ -181,16 +199,16 @@ class SummaryRenderer {
             if (pet?.info) {
                 html += `
                     <div class="mb-3 py-1 pl-4 border-l-2 border-yellow">
-                        <div class="font-bold text-base pb-2">${pet.info.petName || 'Unnamed'} (${pet.info.petType || 'Unknown type'})</div>
+                        <div class="font-bold text-base pb-2">${this.escape(pet.info.petName || 'Unnamed')} (${this.escape(pet.info.petType || 'Unknown type')})</div>
                         <div class="text-sm text-gray-600 pl-2">`;
 
                 // Basic info
-                if (pet.info.petColor) html += `<div class="flex justify-between"><strong>Color:</strong> ${pet.info.petColor}</div>`;
-                if (pet.info.petBreed) html += `<div class="flex justify-between"><strong>Breed:</strong> ${pet.info.petBreed}</div>`;
-                if (pet.info.petAge) html += `<div class="flex justify-between"><strong>Age:</strong> ${new Date(pet.info.petAge).toLocaleDateString()}</div>`;
-                if (pet.info.petWeight) html += `<div class="flex justify-between"><strong>Weight:</strong> ${pet.info.petWeight} lbs</div>`;
-                if (pet.info.petGender) html += `<div class="flex justify-between"><strong>Gender:</strong> ${pet.info.petGender}</div>`;
-                if (pet.info.petSpayed) html += `<div class="flex justify-between"><strong>Spayed/Neutered:</strong> ${pet.info.petSpayed}</div>`;
+                if (pet.info.petColor) html += `<div class="flex justify-between"><strong>Color:</strong> ${this.escape(pet.info.petColor)}</div>`;
+                if (pet.info.petBreed) html += `<div class="flex justify-between"><strong>Breed:</strong> ${this.escape(pet.info.petBreed)}</div>`;
+                if (pet.info.petAge) html += `<div class="flex justify-between"><strong>Age:</strong> ${this.escape(new Date(pet.info.petAge).toLocaleDateString())}</div>`;
+                if (pet.info.petWeight) html += `<div class="flex justify-between"><strong>Weight:</strong> ${this.escape(pet.info.petWeight)} lbs</div>`;
+                if (pet.info.petGender) html += `<div class="flex justify-between"><strong>Gender:</strong> ${this.escape(pet.info.petGender)}</div>`;
+                if (pet.info.petSpayed) html += `<div class="flex justify-between"><strong>Spayed/Neutered:</strong> ${this.escape(pet.info.petSpayed)}</div>`;
 
                 html += `
                         </div>`;
@@ -235,7 +253,7 @@ class SummaryRenderer {
         });
 
         Object.entries(feedingByTime).forEach(([time, items]) => {
-            html += `<p class="pl-2 flex justify-between text-xs"><strong>${time.charAt(0).toUpperCase() + time.slice(1)}:</strong> ${items.join(', ')}</p>`;
+            html += `<p class="pl-2 flex justify-between text-xs"><strong>${this.escape(time.charAt(0).toUpperCase() + time.slice(1))}:</strong> ${items.map(item => this.escape(item)).join(', ')}</p>`;
         });
 
         return html;
@@ -261,7 +279,7 @@ class SummaryRenderer {
         });
 
         Object.entries(medByTime).forEach(([time, items]) => {
-            html += `<p class="pl-2 flex justify-between text-xs"><strong>${time.charAt(0).toUpperCase() + time.slice(1)}:</strong> ${items.join(', ')}</p>`;
+            html += `<p class="pl-2 flex justify-between text-xs"><strong>${this.escape(time.charAt(0).toUpperCase() + time.slice(1))}:</strong> ${items.map(item => this.escape(item)).join(', ')}</p>`;
         });
 
         return html;
@@ -283,10 +301,10 @@ class SummaryRenderer {
             healthNotes.push('Unusual behavior reported');
         }
         if (health.healthBehaviors) {
-            healthNotes.push(`<strong>⚠️ Health:</strong> ${health.healthBehaviors}`);
+            healthNotes.push(`<strong>⚠️ Health:</strong> ${this.escape(health.healthBehaviors)}`);
         }
         if (health.warnings) {
-            healthNotes.push(`<strong>⚠️ Warnings:</strong> ${health.warnings}`);
+            healthNotes.push(`<strong>⚠️ Warnings:</strong> ${this.escape(health.warnings)}`);
         }
 
         if (healthNotes.length === 0) return '';
@@ -313,7 +331,7 @@ class SummaryRenderer {
         return `
             <div class="mb-4">
                 <div class="font-semibold text-yellow-800 mb-1">📝 Grooming Instructions</div>
-                <div class="pl-4 text-sm">${groomingDetails}</div>
+                <div class="pl-4 text-sm">${this.escape(groomingDetails)}</div>
             </div>`;
     }
 
@@ -334,14 +352,13 @@ class SummaryRenderer {
                 </div>`;
         }
 
-        const escape = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         let html = `
             <div class="mb-4 bg-yellow-50 rounded-lg p-3">
                 <div class="font-semibold text-yellow-800 mb-1">🎒 Items to Store (${inventory.length} item${inventory.length > 1 ? 's' : ''})</div>
                 <div class="pl-4 text-sm">`;
 
         inventory.forEach((item) => {
-            html += `• ${escape(item)}<br>`;
+            html += `• ${this.escape(item)}<br>`;
         });
 
         html += `

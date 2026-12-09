@@ -50,7 +50,7 @@
                     </div>
 
                     <div class="mt-8 text-center px-4">
-                    <p class="text-lg text-left text-gray-600 mb-4">If all is ok, please print the check in, our team will be with you shortly</p>
+                    <p class="text-lg text-left text-gray-600 mb-4">If everything looks right, please print your check-in. Our team will be with you shortly.</p>
 
                     <!-- Print Button. Stays disabled until the pad has a signature;
                          the backend enforces the same rule in readyToPrint(). -->
@@ -144,15 +144,13 @@
                                                                     isset($pet['health']['unusualHealthBehavior']) &&
                                                                     $pet['health']['unusualHealthBehavior']
                                                                 ) {
-                                                                    $healthNotes[] = 'Unusual behavior reported';
+                                                                    $healthNotes[] = ['label' => null, 'text' => 'Unusual behavior reported'];
                                                                 }
                                                                 if (isset($pet['health']['healthBehaviors'])) {
-                                                                    $healthNotes[] =
-                                                                        '<strong>⚠️ Health:</strong> ' . $pet['health']['healthBehaviors'];
+                                                                    $healthNotes[] = ['label' => 'Health', 'text' => $pet['health']['healthBehaviors']];
                                                                 }
                                                                 if (isset($pet['health']['warnings'])) {
-                                                                    $healthNotes[] =
-                                                                        '<strong>⚠️ Warnings:</strong> ' . $pet['health']['warnings'];
+                                                                    $healthNotes[] = ['label' => 'Warnings', 'text' => $pet['health']['warnings']];
                                                                 }
                                                             @endphp
                                                             @if (count($healthNotes) > 0)
@@ -160,7 +158,11 @@
                                                                     <div class="pb-2 text-base"><strong>🏥 Health Notes:</strong></div>
                                                                     @foreach ($healthNotes as $note)
                                                                         <div class="pl-2 text-sm text-red-600 flex justify-between">
-                                                                            {!! $note !!}
+                                                                            {{-- Client-typed text: always escaped, never {!! !!} (stored XSS). --}}
+                                                                            @if ($note['label'])
+                                                                                <strong>⚠️ {{ $note['label'] }}:</strong>
+                                                                            @endif
+                                                                            {{ $note['text'] }}
                                                                         </div>
                                                                     @endforeach
                                                                 </div>
